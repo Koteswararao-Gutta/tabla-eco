@@ -200,3 +200,22 @@ test('new estimate: scan paper and paste message fill it, priced from the list; 
   const orders = await readCollection<{ customerName: string }>(page, 'orders');
   expect(orders.some((o) => o.customerName === 'Ravi Kumar')).toBe(true);
 });
+
+test('a long item note grows to show all of it; a short-hand biryani still brings raita and salan', async ({ context }) => {
+  const page = await openScreen(context, '/manager/catering');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByTestId('estimates-filter').click();
+  await page.getByRole('button', { name: '+ Estimate' }).click();
+  const sheet = page.getByRole('dialog', { name: 'New estimate' });
+  await sheet.getByLabel('Item 1 dish').fill('Vij spl chk biry');
+  await sheet.getByLabel('Item 1 quantity').fill('1');
+  await expect(sheet.getByTestId('extra-row')).toHaveCount(2);
+  const long = 'Medium spicy, no onions on top, boiled eggs packed separately, extra fried onions on the side';
+  const note = sheet.getByLabel('Item 1 note');
+  await note.fill(long);
+  await expect(note).toHaveValue(long);
+  // All of it shows: nothing hidden to scroll, and more than one line tall.
+  const [client, scroll] = await note.evaluate((el) => [el.clientHeight, el.scrollHeight]);
+  expect(scroll).toBeLessThanOrEqual(client + 1);
+  expect(client).toBeGreaterThan(60);
+});

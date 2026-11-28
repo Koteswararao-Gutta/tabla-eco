@@ -1,6 +1,6 @@
 // The order form's items: one row per dish, with quantity, unit and an optional note.
 // Typing a dish shows matching dishes from the Toast menu; a dish that isn't on the menu is saved as typed.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { deviceValue, setDeviceValue } from '@shared/data';
 import { norm, searchDishes, UNITS, type Dish } from './lines';
 import { blankLine, parseQty, type LineDraft } from './orders';
@@ -191,19 +191,13 @@ export function ItemsEditor({ lines, dishes, onChange, invalid }: Props) {
                 ))}
                 {l.unit && !UNITS.some((u) => u.label === l.unit) && <option value={l.unit}>{l.unit}</option>}
               </select>
-              <input
-                className="t-input c-line-note"
-                aria-label={`${label} note`}
-                placeholder="Note"
-                autoComplete="off"
+              <NoteBox
+                label={`${label} note`}
                 value={l.note}
-                onChange={(e) => edit(i, { note: e.target.value })}
-                onKeyDown={(e) => {
+                onChange={(note) => edit(i, { note })}
+                onEnter={() => {
                   // Enter in the last dish's note starts the next item, so a long order is typed without reaching for the mouse.
-                  if (e.key === 'Enter' && !l.extra && i === (firstExtra < 0 ? lines.length : firstExtra) - 1 && l.name.trim()) {
-                    e.preventDefault();
-                    add();
-                  }
+                  if (!l.extra && i === (firstExtra < 0 ? lines.length : firstExtra) - 1 && l.name.trim()) add();
                 }}
               />
             </div>
@@ -226,5 +220,48 @@ export function ItemsEditor({ lines, dishes, onChange, invalid }: Props) {
         + Add item
       </button>
     </div>
+  );
+}
+
+/** A note longer than this many letters gets the row's full width (it no longer fits next to the unit). */
+const LONG_NOTE = 12;
+
+/** The item's note. It grows downward to show all of a long note (one read from a scan or a paste must be
+ *  checked in full), and a long one takes the whole width under the quantity and unit. Notes stay one
+ *  line of text: Enter doesn't add a line break. */
+function NoteBox({ label, value, onChange, onEnter }: { label: string; value: string; onChange: (v: string) => void; onEnter: () => void }) {
+  const box = useRef<HTMLTextAreaElement>(null);
+  const long = value.length > LONG_NOTE;
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.height = 'auto';
+      el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+    };
+    fit();
+    // The width can change (phone turned, sheet opened), and with it how many lines the note needs.
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [value, long]);
+  return (
+    <textarea
+      ref={box}
+      className={'t-input c-line-note' + (long ? ' long' : '')}
+      aria-label={label}
+      placeholder="Note"
+      autoComplete="off"
+      rows={1}
+      data-field="note"
+      value={value}
+      onChange={(e) => onChange(e.target.value.replace(/\s*[\r\n]+\s*/g, ' '))}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          onEnter();
+        }
+      }}
+    />
   );
 }
