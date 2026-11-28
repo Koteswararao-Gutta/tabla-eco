@@ -1,6 +1,6 @@
 name: Put new ad on TVs
 # One-off, run once after merge (Actions > Put new ad on TVs > Run workflow): points the live ad spot at the
-# new 30 s ad pair (tools/ad-videos/put.mjs). Deletes nothing; running it twice changes nothing new. Remove after use.
+# 1-minute ad pair, every 5 minutes (tools/ad-videos/put.mjs). Deletes nothing; running it twice changes nothing new. Remove after use.
 on:
   workflow_dispatch:
 permissions:
