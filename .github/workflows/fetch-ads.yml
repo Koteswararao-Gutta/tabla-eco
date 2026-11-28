@@ -1,0 +1,35 @@
+name: Fetch ad videos (one-off)
+# One-off, asked for by the owner on 2026-11-28: copies the 1-minute catering ad pair from Higgsfield into
+# public/ads/ as version 3 (files are never changed in place). The left video is re-encoded to about 3.8 Mbps
+# with a keyframe every second (no visible change; TVs load it faster). Also makes the two stills (last frame).
+on:
+  push:
+    branches: [claude/project-thread-onea2e]
+    paths: [.github/workflows/fetch-ads.yml]
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          set -e
+          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null
+          B=https://d2ol7oe51mr4n9.cloudfront.net/user_3MgCBcaEE3m6GfZyMTnv6Stez9y
+          mkdir -p /tmp/v public/ads tools/ad-videos
+          curl -sSfL -o /tmp/v/left.mp4 $B/dd20b670-3039-4bb2-acdb-431a52f24516.mp4
+          curl -sSfL -o public/ads/catering-right-3.mp4 $B/136542e6-de6d-4a84-8956-e1cefa6c45e6.mp4
+          echo "a43f083e6c3fab0e80eec47aad257bb424264177d76de0963c3fb3fd7c4103a4  /tmp/v/left.mp4" | sha256sum -c
+          echo "cfab512eb57d8079b307b12a23e4ffe5d606d8c8ff38934ecd015674aa7a873f  public/ads/catering-right-3.mp4" | sha256sum -c
+          ffmpeg -v error -y -i /tmp/v/left.mp4 -c:v libx264 -profile:v high -pix_fmt yuv420p -preset slow -b:v 3800k -maxrate 5000k -bufsize 8000k -g 30 -keyint_min 30 -sc_threshold 0 -c:a copy -movflags +faststart public/ads/catering-left-3.mp4
+          ffmpeg -i /tmp/v/left.mp4 -i public/ads/catering-left-3.mp4 -lavfi "[0:v][1:v]ssim" -f null - 2>&1 | grep -i "SSIM Y"
+          for s in left right; do ffmpeg -v error -y -sseof -0.2 -i public/ads/catering-$s-3.mp4 -frames:v 1 -q:v 3 tools/ad-videos/poster-$s-3.jpg; done
+          ffprobe -v error -show_entries format=duration -of csv=p=0 public/ads/catering-left-3.mp4
+          ls -la public/ads tools/ad-videos
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git rm -q .github/workflows/fetch-ads.yml
+          git add public/ads tools/ad-videos
+          git commit -m "Add the 1-minute catering ad pair (version 3; left re-encoded) and its stills"
+          git push
