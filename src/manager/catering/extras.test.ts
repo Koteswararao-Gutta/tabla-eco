@@ -20,6 +20,11 @@ describe('which dishes get extras', () => {
     expect(ruleFor('Butter Chicken')).toBeNull();
     expect(ruleFor('Chicken 650')).toBeNull();
   });
+  it('knows biryani however it is written', () => {
+    for (const name of ['Vijayawada Boneless Chicken Biriyani', 'Vij spl chk biry', 'Paneer Biriani', 'Goat Briyani', 'VEG BIRYANI', 'Chicken Dum Bryani', 'Mutton Byriani', 'Egg Biryani (spicy)'])
+      expect(ruleFor(name)?.extras, name).toEqual(['Raita', 'Salan']);
+    expect(ruleFor('Veg Pulav')).toBeNull();
+  });
 });
 
 describe('how much', () => {

@@ -26,7 +26,9 @@ export interface ExtraRule {
 /** First matching rule wins, so "Chicken 65 Biryani" gets the biryani extras, not the dry-item dip. */
 export const EXTRA_RULES: ExtraRule[] = [
   // Half tray: 24 oz each. Full tray: 1/4 tray each.
-  { dishes: ['biryani', 'biriyani', 'biriani', 'briyani', 'biryan'], extras: ['Raita', 'Salan'], ozPerTray: 48 },
+  // Every spelling seen in the catering chats, short forms ("Vij spl chk biry") and typos included: a word
+  // that starts with one of these.
+  { dishes: ['biry', 'biri', 'briy', 'bria', 'bryan', 'byria'], extras: ['Raita', 'Salan'], ozPerTray: 48 },
   // 2 oz of each for every 2 samosas.
   { dishes: ['samosa'], except: ['chaat'], extras: ['Mint Chutney', 'Tamarind Chutney'], ozPerPiece: 1 },
   // 2 oz for every 4 tikkis.

@@ -175,6 +175,9 @@
 .c-line-qty { display: grid; grid-template-columns: 64px minmax(0, 1.1fr) minmax(0, 1fr); gap: 6px; }
 .c-line-qty .t-input, .c-line-qty .t-select { padding-left: 10px; padding-right: 8px; min-width: 0; }
 .c-qty { text-align: center; }
+/* The item note grows to show all of its text; a long one gets its own full-width line (kept at 16 px so iPhones don't zoom in). */
+.c-line-note { display: block; resize: none; overflow: hidden; line-height: 1.35; overflow-wrap: anywhere; }
+.c-line-note.long { grid-column: 1 / -1; }
 .c-dish-list { scroll-margin: 8px 0 104px; list-style: none; margin: -4px 0 0; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); box-shadow: var(--shadow); display: flex; flex-direction: column; }
 .c-dish-opt { width: 100%; min-height: var(--tap); padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; text-align: left; cursor: pointer; display: flex; flex-direction: column; justify-content: center; color: var(--ink); }
 .c-dish-opt.hi, .c-dish-opt:hover { background: var(--accent-soft); }
