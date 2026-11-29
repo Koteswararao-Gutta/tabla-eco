@@ -43,9 +43,9 @@ test('kitchen Prep adds up the day’s open orders by dish and unit', async ({ b
   await expect(kitchen.getByText('2 open orders')).toBeVisible();
   // The sample order (plain text "2 large trays") and the new one (1 Half tray) add up under one dish.
   const biryani = kitchen.getByTestId('prep-dish').filter({ hasText: 'Chicken Dum Biryani' });
-  await expect(biryani.locator('.kp-dish-total')).toHaveText('2 Full trays, 1 Half tray');
+  await expect(biryani.locator('.kp-dish-total')).toHaveText('2 Full trays, Half tray');
   await expect(biryani).toContainText('5:30 PM Priya Sharma: 2 Full trays');
-  await expect(biryani).toContainText('8:00 PM Meera Party: 1 Half tray');
+  await expect(biryani).toContainText('8:00 PM Meera Party: Half tray');
   // The order's own note shows at the top, so it isn't lost when dishes are added together.
   await expect(kitchen.getByTestId('prep-note')).toContainText('Priya Sharma: Less spicy');
   await expect(kitchen.getByTestId('prep-other').filter({ hasText: 'Birthday cake' })).toContainText('Meera Party');

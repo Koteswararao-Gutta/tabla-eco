@@ -52,7 +52,7 @@ describe('units', () => {
   });
   it('reads a quantity the way people say it', () => {
     expect(qtyText({ qty: 2, unit: 'Full tray' })).toBe('2 Full trays');
-    expect(qtyText({ qty: 1, unit: 'Half tray' })).toBe('1 Half tray');
+    expect(qtyText({ qty: 1, unit: 'Half tray' })).toBe('Half tray');
     expect(qtyText({ qty: 40, unit: 'Pieces' })).toBe('40 pieces');
     expect(qtyText({ qty: 1, unit: 'Lbs' })).toBe('1 lb');
     expect(qtyText({ qty: 30, unit: '' })).toBe('30');
@@ -137,9 +137,17 @@ describe('dish names from typed lines', () => {
 describe('mixed quantities (1½ trays)', () => {
   it('shows them with a dash so 1½ never reads as eleven halves', () => {
     expect(qtyText({ qty: 1.5, unit: 'Full tray' })).toBe('1-1/2 Full trays');
-    expect(qtyText({ qty: 0.5, unit: 'Full tray' })).toBe('1/2 Full tray');
+    expect(qtyText({ qty: 0.5, unit: 'Full tray' })).toBe('Half tray');
+    expect(qtyText({ qty: 0.25, unit: 'Full tray' })).toBe('Quarter tray');
+    expect(qtyText({ qty: 0.75, unit: 'Full tray' })).toBe('3/4 tray');
+    expect(qtyText({ qty: 1, unit: 'Full tray' })).toBe('Full tray');
+    expect(qtyText({ qty: 0.5, unit: 'Half tray' })).toBe('Quarter tray');
+    expect(qtyText({ qty: 1.5, unit: 'Half tray' })).toBe('1-1/2 Half trays');
+    expect(qtyText({ qty: 2, unit: 'Half tray' })).toBe('2 Half trays');
+    expect(qtyText({ qty: 0.5, unit: '' })).toBe('Half tray');
+    expect(qtyText({ qty: 0.5, unit: 'Lbs' })).toBe('1/2 lb');
     expect(qtyText({ qty: 2.75, unit: 'Half tray' })).toBe('2-3/4 Half trays');
-    expect(qtyText({ qty: 0.25, unit: '' })).toBe('1/4');
+    expect(qtyText({ qty: 0.25, unit: '' })).toBe('Quarter tray');
     expect(qtyText({ qty: 1.3, unit: 'Lbs' })).toBe('1.3 lbs');
   });
 
@@ -181,7 +189,7 @@ describe('review fixes', () => {
       { dishId: null, name: 'Raita', qty: 0.5, unit: 'Full tray', note: '', extra: 'Raita' },
     ];
     const items = lines.map(lineText).join('\n');
-    expect(items).toBe('Chicken Dum Biryani, 2 Full trays (cut 1-1/2 inch)\nPaneer 1/2 Tikka, 1 Half tray\nRaita, 1/2 Full tray (extra)');
+    expect(items).toBe('Chicken Dum Biryani, 2 Full trays (cut 1-1/2 inch)\nPaneer 1/2 Tikka, Half tray\nRaita, Half tray (extra)');
     expect(orderLines({ items, lines }, dishes)).toBe(lines);
   });
 

@@ -60,10 +60,29 @@ export function normalizeUnit(word: string): { unit: string; sure: boolean } {
 export function qtyText(l: Pick<OrderLine, 'qty' | 'unit'>): string {
   const u = unitByLabel(l.unit);
   const qty = typeof l.qty === 'number' && Number.isFinite(l.qty) ? l.qty : null;
+  const tray = trayText(qty, u?.label ?? (l.unit.trim() ? null : ''));
+  if (tray) return tray;
   const unit = (u ? (qty !== null && qty <= 1 ? u.one : u.many) : l.unit.trim()) || '';
   if (qty === null) return u ? u.label : unit;
   return unit ? `${qtyNumber(qty)} ${unit}` : qtyNumber(qty);
 }
+
+/** One tray, or less, is said by its size alone, never "1 Half tray" or a bare "1/2" (which read like
+ *  "1 and a half"): Quarter tray, Half tray, 3/4 tray, Full tray. A part tray with no unit is a tray too
+ *  (old orders wrote "1/2" for half a tray). More than one keeps its number: "2 Half trays",
+ *  "1-1/2 Full trays". null when the line isn't one of these. */
+function trayText(qty: number | null, unit: string | null): string | null {
+  if (qty === null || unit === null) return null;
+  const q = Math.round(qty * 100) / 100;
+  // In full trays: a half tray is half of one.
+  const full = unit === 'Full tray' ? q : unit === 'Half tray' ? q / 2 : unit === '' && q < 1 ? q : null;
+  if (full === null) return null;
+  const size = SIZES.find(([f]) => Math.abs(full - f) < 0.001);
+  if (size && (unit !== 'Half tray' || q <= 1)) return size[1];
+  return null;
+}
+
+const SIZES: [number, string][] = [[0.25, 'Quarter tray'], [0.5, 'Half tray'], [0.75, '3/4 tray'], [1, 'Full tray']];
 
 const FRACTIONS: [number, string][] = [[0.25, '1/4'], [0.5, '1/2'], [0.75, '3/4']];
 

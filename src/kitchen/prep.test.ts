@@ -28,9 +28,9 @@ describe('prepFor', () => {
     // Menu order: Samosa comes before Chicken Dum Biryani on this menu.
     expect(p.dishes.map((d) => [d.name, d.totals])).toEqual([
       ['Samosa', ['40 pieces']],
-      ['Chicken Dum Biryani', ['4 Full trays', '1 Half tray']],
+      ['Chicken Dum Biryani', ['4 Full trays', 'Half tray']],
     ]);
-    expect(p.dishes[1].from.map((f) => f.text)).toEqual(['12:00 PM Patel: 1 Half tray, 2 Full trays (extra spicy)', '6:00 PM Smith: 2 Full trays']);
+    expect(p.dishes[1].from.map((f) => f.text)).toEqual(['12:00 PM Patel: Half tray, 2 Full trays (extra spicy)', '6:00 PM Smith: 2 Full trays']);
     expect(p.others).toEqual([]);
   });
 
@@ -101,6 +101,6 @@ describe('prepFor with 1½ trays', () => {
       MENU,
     );
     expect(p.dishes[0].totals).toEqual(['4 Full trays']);
-    expect(p.dishes[0].from.map((f) => f.text)).toEqual(['12:00 PM Patel: 1-1/2 Full trays', '1:00 PM Old: 1-1/2 Full trays', '6:00 PM Smith: 1 Full tray']);
+    expect(p.dishes[0].from.map((f) => f.text)).toEqual(['12:00 PM Patel: 1-1/2 Full trays', '1:00 PM Old: 1-1/2 Full trays', '6:00 PM Smith: Full tray']);
   });
 });
