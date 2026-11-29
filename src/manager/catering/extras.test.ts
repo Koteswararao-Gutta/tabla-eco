@@ -24,6 +24,10 @@ describe('which dishes get extras', () => {
     for (const name of ['Vijayawada Boneless Chicken Biriyani', 'Vij spl chk biry', 'Paneer Biriani', 'Goat Briyani', 'VEG BIRYANI', 'Chicken Dum Bryani', 'Mutton Byriani', 'Egg Biryani (spicy)'])
       expect(ruleFor(name)?.extras, name).toEqual(['Raita', 'Salan']);
     expect(ruleFor('Veg Pulav')).toBeNull();
+    for (const name of ['Vijayawada Chicken', 'Vijayawada Boneless Chicken', 'Vij spl chicken', 'Vijaywada Chicken'])
+      expect(ruleFor(name)?.extras, name).toEqual(['Raita', 'Salan']);
+    expect(ruleFor('Vijayawada Chicken Curry')).toBeNull();
+    expect(ruleFor('Resampatti Chicken')).toBeNull();
   });
   it('a "1/2" with no unit is half a tray', () => {
     expect(amounts([{ name: 'Paneer Vijayawada Biryani', qty: 0.5, unit: '' }])).toEqual({ Raita: '24 Oz', Salan: '24 Oz' });

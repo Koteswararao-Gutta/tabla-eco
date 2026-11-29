@@ -29,6 +29,9 @@ export const EXTRA_RULES: ExtraRule[] = [
   // Every spelling seen in the catering chats, short forms ("Vij spl chk biry") and typos included: a word
   // that starts with one of these.
   { dishes: ['biry', 'biri', 'briy', 'bria', 'bryan', 'byria'], extras: ['Raita', 'Salan'], ozPerTray: 48 },
+  // "Vijayawada Chicken" is the Vijayawada boneless chicken biryani (owner, 2026-11-28), often written
+  // without the word biryani ("Vij spl chicken"). Other Vijayawada dishes (a curry or fry) are left out.
+  { dishes: ['vij'], except: ['curry', 'fry', 'masala', 'gravy', '65'], extras: ['Raita', 'Salan'], ozPerTray: 48 },
   // 2 oz of each for every 2 samosas.
   { dishes: ['samosa'], except: ['chaat'], extras: ['Mint Chutney', 'Tamarind Chutney'], ozPerPiece: 1 },
   // 2 oz for every 4 tikkis.
