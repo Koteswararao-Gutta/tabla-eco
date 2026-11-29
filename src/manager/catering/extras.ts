@@ -70,7 +70,8 @@ export function ruleFor(name: string): ExtraRule | null {
 export function extraOz(rule: ExtraRule, qty: number | null, unit: string): number | null {
   if (qty === null || !Number.isFinite(qty) || qty <= 0) return null;
   const u = unit.trim().toLowerCase();
-  const trays = u === 'full tray' ? qty : u === 'half tray' ? qty / 2 : u === 'pieces' ? qty / PIECES_PER_TRAY : null;
+  // A part tray with no unit ("1/2") is part of a full tray, as the order shows it.
+  const trays = u === 'full tray' || (u === '' && qty < 1) ? qty : u === 'half tray' ? qty / 2 : u === 'pieces' ? qty / PIECES_PER_TRAY : null;
   if (trays === null) return null;
   if (rule.ozPerPiece !== undefined) return trays * PIECES_PER_TRAY * rule.ozPerPiece;
   if (rule.ozPerTray !== undefined) return trays * rule.ozPerTray;

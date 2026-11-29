@@ -25,6 +25,9 @@ describe('which dishes get extras', () => {
       expect(ruleFor(name)?.extras, name).toEqual(['Raita', 'Salan']);
     expect(ruleFor('Veg Pulav')).toBeNull();
   });
+  it('a "1/2" with no unit is half a tray', () => {
+    expect(amounts([{ name: 'Paneer Vijayawada Biryani', qty: 0.5, unit: '' }])).toEqual({ Raita: '24 Oz', Salan: '24 Oz' });
+  });
 });
 
 describe('how much', () => {
@@ -109,7 +112,7 @@ describe('extra rows on the form', () => {
   it('saves extras marked, and reads as "(extra)" in the order text', () => {
     const [, raita] = linesFromForm(withExtras([row('Veg Biryani', '1', 'Full tray')], new Set()));
     expect(raita).toMatchObject({ name: 'Raita', qty: 0.25, unit: 'Full tray', extra: 'Raita' });
-    expect(lineText(raita)).toBe('Raita, 1/4 Full tray (extra)');
+    expect(lineText(raita)).toBe('Raita, Quarter tray (extra)');
     expect(lineText({ ...raita, qty: 24, unit: 'Oz', note: 'thick' })).toBe('Raita, 24 oz (extra, thick)');
   });
 });

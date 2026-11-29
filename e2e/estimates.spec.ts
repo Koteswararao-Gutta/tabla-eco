@@ -46,7 +46,7 @@ test('estimate: priced from the list, sent on WhatsApp, then made into an order'
   const href = await summary.getByTestId('send-estimate').getAttribute('href');
   expect(href).toMatch(/^https:\/\/wa\.me\/16025551234\?text=/);
   const text = decodeURIComponent(href!.split('text=')[1]);
-  expect(text).toContain('• Chicken Dum Biryani, 1 Full tray: $170');
+  expect(text).toContain('• Chicken Dum Biryani, Full tray: $170');
   expect(text).toContain('*Total: $280*');
   expect(text).not.toContain('undefined');
   await page.waitForTimeout(500); // the sheet finishes sliding in
@@ -73,7 +73,7 @@ test('estimate: priced from the list, sent on WhatsApp, then made into an order'
 
   const saved = await readCollection<{ customerName: string; items: string }>(page, 'orders');
   const made = saved.find((o) => o.customerName === 'Priya Shah')!;
-  expect(made.items).toContain('Chicken Dum Biryani, 1 Half tray');
+  expect(made.items).toContain('Chicken Dum Biryani, Half tray');
   expect(made.items).not.toContain('$');
   const est = await readCollection<{ status: string; orderId: string }>(page, 'estimates');
   expect(est[0].status).toBe('ordered');

@@ -130,7 +130,7 @@ test('manager adds an order, kitchen sees it live, completes, undoes and reopens
   const savedSheet = manager.getByRole('dialog', { name: 'Order saved' });
   const message = savedSheet.getByLabel('Message');
   await expect(message).toContainText('*New catering order*\nAnika Wedding');
-  await expect(message).toContainText('Delivery: 48 Lake View Rd, Hall B\n120 people\n\n*Items*\n• Chicken Dum Biryani, 4 Full trays (medium spicy)\n• Paneer Butter Masala, 2 Half trays\n• Garlic Naan, 150 pieces\n• Raita, 1 Full tray (extra)\n• Salan, 1 Full tray (extra)');
+  await expect(message).toContainText('Delivery: 48 Lake View Rd, Hall B\n120 people\n\n*Items*\n• Chicken Dum Biryani, 4 Full trays (medium spicy)\n• Paneer Butter Masala, 2 Half trays\n• Garlic Naan, 150 pieces\n• Raita, Full tray (extra)\n• Salan, Full tray (extra)');
   await expect(message).not.toContainText('555'); // no customer phone for the staff group
   const share = savedSheet.getByRole('link', { name: 'Share to WhatsApp' });
   const href = (await share.getAttribute('href'))!;
@@ -209,7 +209,7 @@ test('manager adds an order, kitchen sees it live, completes, undoes and reopens
   const summary = manager.getByRole('dialog', { name: 'Order details' });
   await expect(summary.getByText('Tomorrow, 1:30 PM')).toBeVisible();
   await expect(summary.getByText('48 Lake View Rd, Hall B')).toBeVisible();
-  await expect(summary.getByRole('listitem')).toHaveText(['4 Full trays Chicken Dum Biryani · medium spicy', '2 Half trays Paneer Butter Masala', '150 pieces Garlic Naan', '1 Full tray Raita Extra', '1 Full tray Salan Extra']);
+  await expect(summary.getByRole('listitem')).toHaveText(['4 Full trays Chicken Dum Biryani · medium spicy', '2 Half trays Paneer Butter Masala', '150 pieces Garlic Naan', 'Full tray Raita Extra', 'Full tray Salan Extra']);
   await shot(manager, 'manager-order-summary');
   // An open order can be shared again from its summary.
   const again = decodeURIComponent((await summary.getByRole('link', { name: 'Share to WhatsApp' }).getAttribute('href'))!);
@@ -596,7 +596,7 @@ test('scan paper order fills the new order form for checking, then saves', async
   await manager.getByRole('dialog', { name: 'Order saved' }).getByRole('button', { name: 'Done' }).click();
   const saved = (await readCollection<CateringOrder>(manager, 'orders')).find((o) => o.customerName === 'Meera Iyer')!;
   expect(saved).toMatchObject({ phone: '555 404 1213', people: 40, notes: 'Less spicy', status: 'open' });
-  expect(saved.items).toBe('Veg Dum Biryani, 2 Full trays\nGulab Jamun, 50 pieces\nMirchi Bajji, 25 pieces (extra chutney)\nRaita, 1/2 Full tray (extra)\nSalan, 1/2 Full tray (extra)');
+  expect(saved.items).toBe('Veg Dum Biryani, 2 Full trays\nGulab Jamun, 50 pieces\nMirchi Bajji, 25 pieces (extra chutney)\nRaita, Half tray (extra)\nSalan, Half tray (extra)');
   expect(saved.lines!.map((l) => l.dishId)).toEqual(['biryani-1', 'desserts-1', 'veg-starters-3', null, null]);
   expect(saved.lines!.some((l) => l.check)).toBe(false);
   await context.close();
@@ -993,8 +993,8 @@ test('order items: old orders get structured once, unclear lines ask to be check
   await edit.getByRole('button', { name: 'Save changes' }).click();
   await expect(edit).toHaveCount(0);
   const fixed = await desert();
-  expect(fixed.items).toBe('Paneer Butter Masala, 1 Half tray\nButter chicken, 1 tray\nJeera rice, 2 trays\nGarlic naan, 30');
-  expect(fixed.history![0].changes).toEqual(['Items: Paneer butter masala, 1 tray → Paneer Butter Masala, 1 Half tray']);
+  expect(fixed.items).toBe('Paneer Butter Masala, Half tray\nButter chicken, 1 tray\nJeera rice, 2 trays\nGarlic naan, 30');
+  expect(fixed.history![0].changes).toEqual(['Items: Paneer butter masala, 1 tray → Paneer Butter Masala, Half tray']);
   expect(fixed.lines!.some((l) => l.check)).toBe(false);
   await manager.getByRole('button', { name: /Desert Tech office/ }).click();
   await expect(details.getByTestId('items-to-check')).toHaveCount(0);
@@ -1697,7 +1697,7 @@ test('auto extras: biryani brings raita and salan, samosas their chutneys; they 
   await typePin(kitchen, '1234');
   const card = kitchen.getByRole('article', { name: 'Order for Extras Test' });
   await expect(card.getByRole('listitem').filter({ hasText: 'Raita' })).toHaveText('38 oz Raita Extra');
-  await expect(card.getByRole('listitem').filter({ hasText: 'Mint Chutney' })).toHaveText('1/4 Full tray Mint Chutney Extra');
+  await expect(card.getByRole('listitem').filter({ hasText: 'Mint Chutney' })).toHaveText('Quarter tray Mint Chutney Extra');
   await card.scrollIntoViewIfNeeded();
   await shot(kitchen, 'kitchen-order-extras');
   await kitchen.getByRole('button', { name: 'Prep', exact: true }).click();
