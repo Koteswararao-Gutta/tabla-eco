@@ -1,7 +1,7 @@
-// Kitchen tablet: card address, one "soon" rule, the Calendar order sheet's buttons, and the offline strip.
+// Kitchen tablet: card address, one "soon" rule, green today / red late cards, the Calendar order sheet's buttons, and the offline strip.
 import { expect, test } from '@playwright/test';
 
-test('kitchen card: plain address, orange border only with the countdown; sheet buttons first; offline strip above the bar', async ({ browser }) => {
+test('kitchen card: plain address, countdown only in the last hour, green today and red late cards; sheet buttons first; offline strip above the bar', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   await context.addInitScript(() => {
     if (localStorage.getItem('tabla:singletons')) return;
@@ -21,6 +21,8 @@ test('kitchen card: plain address, orange border only with the countdown; sheet 
     localStorage.setItem('tabla:orders', JSON.stringify({
       a: o('a', 'Soon Order', 30),
       b: o('b', 'Later Order', 90, { type: 'delivery', address: '1 Main St, Tempe', items }),
+      c: o('c', 'Late Order', -30),
+      d: o('d', 'Tomorrow Order', 24 * 60),
     }));
   });
   await page.reload();
@@ -28,7 +30,19 @@ test('kitchen card: plain address, orange border only with the countdown; sheet 
   const soon = page.getByRole('article', { name: 'Order for Soon Order' });
   const later = page.getByRole('article', { name: 'Order for Later Order' });
   await expect(soon).toHaveClass(/\bsoon\b/);
-  await expect(later).not.toHaveClass(/\bsoon\b/); // 1 h 30 min away: no countdown, no orange border
+  await expect(later).not.toHaveClass(/\bsoon\b/); // 1 h 30 min away: no countdown
+
+  // Two colors only: every order due today is green, a late one is red, later days stay white.
+  const late = page.getByRole('article', { name: 'Order for Late Order' });
+  const tomorrow = page.getByRole('article', { name: 'Order for Tomorrow Order' });
+  await expect(soon).toHaveClass(/\btoday\b/);
+  await expect(later).toHaveClass(/\btoday\b/);
+  await expect(soon).toHaveCSS('border-top-color', 'rgb(21, 128, 61)'); // --good, no orange in the last hour
+  await expect(late).toHaveClass(/\blate\b/);
+  await expect(late).not.toHaveClass(/\btoday\b/);
+  await expect(late).toHaveCSS('border-top-color', 'rgb(185, 28, 28)'); // --bad
+  await expect(tomorrow).not.toHaveClass(/\b(today|late)\b/);
+  await expect(tomorrow).toHaveCSS('background-color', 'rgb(255, 255, 255)');
 
   // The address is plain text: no Copy button, and a tap on it opens the options like the rest of the card.
   await expect(later.getByRole('button')).toHaveCount(0);

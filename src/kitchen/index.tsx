@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Logo, RefreshButton, ScreenSurface, Segmented, Sheet } from '@shared/ui';
 import { deviceValue, setDeviceValue, store, useCollection, useHeartbeat, useNow, useSingleton, type CateringOrder, type WithId } from '@shared/data';
-import { byDueAsc, countdown, dayLabel, showsCountdown, timeLabel } from '../manager/catering/orders';
+import { byDueAsc, countdown, dayLabel, dayStart, showsCountdown, timeLabel } from '../manager/catering/orders';
 import { EditOrderSheet, ItemList } from '../manager/catering';
 import { orderLines } from '../manager/catering/lines';
 import { TagsSheet } from '../manager/catering/TagsSheet';
@@ -379,12 +379,13 @@ function useTaps(onTap: () => void, onDoubleTap: () => void) {
 /** `showDay`: the card's day, for groups whose heading doesn't already name it (Later, earlier days). */
 function OrderCard({ order: o, now, showDay, onTap, onDoubleTap }: { order: Order; now: number; showDay: boolean; onTap: () => void; onDoubleTap: () => void }) {
   const cd = countdown(o.dueAt, now);
-  // One "soon": the orange border shows exactly when the 1-hour countdown does.
+  // The countdown shows in the last hour (and once late). Two card colors only: green = due today, red = late.
   const soon = showsCountdown(o.dueAt, now);
+  const color = cd.late ? ' late' : dayStart(o.dueAt) === dayStart(now) ? ' today' : '';
   const tap = useTaps(onTap, onDoubleTap);
   return (
     <article
-      className={'k-card k-tappable' + (soon ? ' soon' : '')}
+      className={'k-card k-tappable' + (soon ? ' soon' : '') + color}
       data-testid="kitchen-order"
       aria-label={`Order for ${o.customerName}`}
       tabIndex={0}
