@@ -26,6 +26,24 @@ export interface Picture {
   /** Set when this picture stands for a video (an ad): menu TVs play the video in this picture's spot and
    *  show the picture itself while it loads or if it can't play. Missing or null: a plain picture. */
   video?: PictureVideo | null;
+  /** Set on a picture made by Screens > Make a poster: what it was made from, so a menu board can be made
+   *  again when the Toast menu changes. Missing or null: a picture someone chose. TVs ignore it. */
+  poster?: PosterInfo | null;
+}
+
+/** What a made poster picture was made from (Picture.poster). */
+export interface PosterInfo {
+  /** 'special': one dish (or anything typed). 'board': a list of one Toast menu group, made again when it changes. */
+  kind: 'special' | 'board';
+  side: 'left' | 'right';
+  /** Boards: the Toast group's id, which part (0-based) of how many (a long group fills more than one spot), the
+   *  title and note shown, and menuKey: the group's items as they were (the board is out of date when it differs). */
+  groupId?: string | null;
+  part?: number;
+  parts?: number;
+  title?: string;
+  note?: string;
+  menuKey?: string | null;
 }
 
 /** A video an ad plays. Never changed in place: a new video gets a new src. */
@@ -319,7 +337,7 @@ export interface LoopAnchor {
 /** The Toast online menu, saved by the server from the kitchen tablet's hourly read (toastMenu/current).
  *  Read only: the server writes it. Fields may be missing on an old or partial save. */
 export interface ToastMenu {
-  groups?: { id: string; name: string; items: { id: string; name: string; description?: string; price?: number | null; soldOut?: boolean }[] }[];
+  groups?: { id: string; name: string; items: { id: string; name: string; description?: string; price?: number | null; soldOut?: boolean; image?: string | null }[] }[];
   changedAt?: number;
 }
 

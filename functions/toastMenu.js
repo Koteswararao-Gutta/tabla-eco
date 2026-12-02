@@ -101,3 +101,30 @@ export function nextStatus(prev, result, now) {
       : null,
   };
 }
+
+/** Largest dish photo the poster maker fetches (bytes). */
+export const MAX_PHOTO_BYTES = 4_000_000;
+
+/** The https address of a saved menu dish's photo, or null. Only addresses saved from the Toast page count, and
+ *  only on a public host name (never an IP address or a local name), so the poster call can't be pointed elsewhere. */
+export function photoUrlFor(menu, itemId) {
+  if (typeof itemId !== 'string' || !itemId || itemId.length > 200) return null;
+  for (const g of Array.isArray(menu?.groups) ? menu.groups : []) {
+    for (const i of Array.isArray(g?.items) ? g.items : []) {
+      if (i?.id !== itemId) continue;
+      let url;
+      try {
+        url = new URL(text(i.image));
+      } catch {
+        return null;
+      }
+      const host = url.hostname;
+      if (url.protocol !== 'https:' || !host.includes('.') || /^[\d.]+$/.test(host) || host.includes(':') || url.port) return null;
+      return url.href;
+    }
+  }
+  return null;
+}
+
+/** The kinds of picture a poster may use. */
+export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];

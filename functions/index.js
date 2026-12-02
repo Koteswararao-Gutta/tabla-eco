@@ -19,7 +19,7 @@ import { editAlertFor, kitchenEdit } from './edits.js';
 import { checkRequest, LIMIT_REACHED, menuNames, readError, readOrderPhoto, takeDailyRead, UNREADABLE, UNREADABLE_TEXT } from './readOrder.js';
 import { alertFor, chunks, deadTokens, onRing, planReminder, sendShouldRetry, shouldSchedule, TIME_ZONE } from './reminders.js';
 import { restaurantDay, SUMMARY_WINDOW_MS, summaryFor, todaysOrders } from './summary.js';
-import { MENU_LINK, nextStatus, readReport } from './toastMenu.js';
+import { MAX_PHOTO_BYTES, MENU_LINK, nextStatus, PHOTO_TYPES, photoUrlFor, readReport } from './toastMenu.js';
 
 initializeApp();
 const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
@@ -189,6 +189,30 @@ export const reportToastMenu = onCall({ memory: '256MiB', timeoutSeconds: 30, ma
   if (alert) await sendToAllDevices({ ...alert, link: MENU_LINK }, 'toast-menu');
   if (saveError) throw new HttpsError('internal', 'Could not save the menu.');
   return result;
+});
+
+/**
+ * Screens > Make a poster: a Toast dish's photo, by item id, as { type, data (base64) }, or null when there is none.
+ * Toast's photo host doesn't let a web page draw its pictures, so the server fetches it. Only photos saved in
+ * toastMenu/current can be asked for.
+ */
+export const menuPhoto = onCall({ memory: '256MiB', timeoutSeconds: 20, maxInstances: 3 }, async (req) => {
+  await mustBeAllowed(req);
+  const menu = (await getFirestore().doc('toastMenu/current').get()).data();
+  const url = photoUrlFor(menu, req.data?.itemId);
+  if (!url) return null;
+  try {
+    const res = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(12_000) });
+    const type = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+    if (!res.ok || !PHOTO_TYPES.includes(type)) return null;
+    if (Number(res.headers.get('content-length') ?? 0) > MAX_PHOTO_BYTES) return null;
+    const bytes = Buffer.from(await res.arrayBuffer());
+    if (bytes.length > MAX_PHOTO_BYTES) return null;
+    return { type, data: bytes.toString('base64') };
+  } catch (e) {
+    logger.warn(`menuPhoto: could not fetch the photo of ${req.data?.itemId}`, e?.message ?? e);
+    return null;
+  }
 });
 
 /** Sends one alert to every phone that turned alerts on, 500 at a time, and forgets phones that are gone.

@@ -11,6 +11,7 @@ import { MIRROR_SOURCE, TRANSITIONS, adLine, fromLocalInput, insertOrder, isVide
 import { AdAddSheet, AdSheet } from './AdParts';
 import { useAppBase } from '../mode';
 import { deletePictureIfUnused, FilePreview, PictureInput, ScreenPage, StoredPicture, Switch } from './parts';
+import { MenuChangedBar, PosterSheet } from './poster/PosterSheet';
 
 type S = WithId<Slot>;
 type Kind = NonNullable<Slot['kind']>;
@@ -125,6 +126,7 @@ function PictureList({ tv, slots, screens, now, readOnly }: { tv: ScreenId; slot
   const openSlot = open && open.kind !== 'add' ? find(open.slotId) : undefined;
   return (
     <>
+      {!readOnly && <MenuChangedBar />}
       <ol className="sc-list" data-testid="picture-list">
         {sorted.map((slot, i) => {
           const own = slot.pictures[tv];
@@ -281,6 +283,7 @@ function AddSheet({ tv, sorted, after, onClose, onNotice }: { tv: ScreenId; sort
   const [transition, setTransition] = useState<Transition>('fade');
   const [ends, setEnds] = useState('');
   const [badFile, setBadFile] = useState<File | null>(null);
+  const [poster, setPoster] = useState(false);
   const bad = !!file && badFile === file;
   const { busy, error, setError, run } = useSaver();
   const secs = parseSeconds(seconds);
@@ -310,8 +313,15 @@ function AddSheet({ tv, sorted, after, onClose, onNotice }: { tv: ScreenId; sort
   if (kind === 'catering') {
     return <AdAddSheet<Kind> typeRow={typeRowWith} onKind={setKind} sorted={sorted} after={after} onClose={onClose} onNotice={onNotice} />;
   }
+  if (poster) return <PosterSheet tv={tv} sorted={sorted} after={after} onClose={onClose} onBack={() => setPoster(false)} />;
   return (
     <Sheet open title={`Add a picture to ${screenName(tv)}`} onClose={onClose}>
+      {!file && (
+        <>
+          <button type="button" className="t-btn block" onClick={() => setPoster(true)} data-testid="make-poster">Make a poster from the menu</button>
+          <p className="sc-hint">A weekend special or a menu board for both TVs, made for you. Or choose your own picture:</p>
+        </>
+      )}
       {file && <FilePreview file={file} onBroken={() => setBadFile(file)} />}
       <PictureInput label={file ? 'Choose a different picture' : 'Choose a picture'} className={'t-btn block' + (file ? '' : ' accent')} onFile={setFile} testId="add-file" />
       {typeRow}
