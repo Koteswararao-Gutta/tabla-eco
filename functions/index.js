@@ -168,7 +168,7 @@ export const kitchenWatch = onSchedule(
       now: Date.now(),
     });
     if (alert) {
-      const result = await sendToAllDevices(alert, 'kitchen-silent', 'high');
+      const result = await sendToAllDevices(alert, 'kitchen-silent', 'high', { managersOnly: true });
       if (result.sent === 0 && result.failed > 0) return; // sends failed: try again on the next check
       logger.warn(`kitchenWatch: ${alert.title}`);
     }
@@ -195,7 +195,7 @@ export const budgetAlert = onMessagePublished({ topic: BUDGET_TOPIC, retry: fals
   const { alert, state } = budgetCheck(msg, saved.exists ? saved.data() : null);
   logger.info(`budgetAlert: ${msg.cost} of ${msg.budget} ${msg.currency} this month (${msg.month})`);
   if (!alert) return;
-  const result = await sendToAllDevices(alert, `budget-${msg.month}`, 'high');
+  const result = await sendToAllDevices(alert, `budget-${msg.month}`, 'high', { managersOnly: true });
   if (result.sent > 0 && state) await stateRef.set(state);
 });
 
@@ -244,14 +244,17 @@ export const reportToastMenu = onCall({ memory: '256MiB', timeoutSeconds: 30, ma
 });
 
 /** Sends one alert to every phone that turned alerts on, 500 at a time, and forgets phones that are gone.
+ *  managersOnly: skips phones whose alerts were turned on in the front app (addresses saved before the app was
+ *  recorded count as manager, so no manager loses an alert; each phone records it the next time it opens Catering).
  *  Returns { sent, failed, removed }: how many got it, how many didn't, and how many of those were gone for good. */
-async function sendToAllDevices(alert, tag, urgency = 'normal') {
+async function sendToAllDevices(alert, tag, urgency = 'normal', { managersOnly = false } = {}) {
   // Once per address: a phone that turned alerts on before addresses moved to their own secret id has two docs
   // with the same address, and must still get each alert once.
   const seen = new Set();
   const docs = (await getFirestore().collection('pushTokens').get()).docs.filter((d) => {
     const token = d.get('token');
     if (typeof token !== 'string' || seen.has(token)) return false;
+    if (managersOnly && d.get('app') === 'front') return false;
     seen.add(token);
     return true;
   });
