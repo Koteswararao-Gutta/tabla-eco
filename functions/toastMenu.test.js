@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ALERT_AFTER_MS, menuFromState, nextStatus, readReport } from './toastMenu.js';
+import { ALERT_AFTER_MS, menuFromState, nextStatus, photoUrlFor, readReport } from './toastMenu.js';
 
 // Shaped like the menu data on Tabla's real ordering page (checked 2026-11-18, window.__OO_STATE__).
 const state = {
@@ -79,4 +79,16 @@ test('readReport turns the tablet report into a menu, or a plain reason', () => 
   assert.match(readReport({ menus: [{ groups: [] }] }).error, /no menu items/);
   assert.match(readReport({}).error, /no menu/);
   assert.match(readReport(null).error, /no menu/);
+});
+
+test('photoUrlFor gives the saved https photo of a dish and refuses anything else', () => {
+  const menu = { groups: [{ id: 'g', name: 'G', items: [
+    { id: 'a', name: 'A', image: 'https://s3.amazonaws.com/toasttab/a.jpg' },
+    { id: 'b', name: 'B', image: 'http://example.com/b.jpg' },
+    { id: 'c', name: 'C', image: 'https://169.254.169.254/latest' },
+    { id: 'd', name: 'D', image: null },
+    { id: 'e', name: 'E', image: 'https://localhost/x.jpg' },
+  ] }] };
+  assert.equal(photoUrlFor(menu, 'a'), 'https://s3.amazonaws.com/toasttab/a.jpg');
+  for (const id of ['b', 'c', 'd', 'e', 'zz', '', 5]) assert.equal(photoUrlFor(menu, id), null);
 });
