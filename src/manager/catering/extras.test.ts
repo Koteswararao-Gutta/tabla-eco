@@ -29,6 +29,32 @@ describe('which dishes get extras', () => {
     expect(ruleFor('Vijayawada Chicken Curry')).toBeNull();
     expect(ruleFor('Resampatti Chicken')).toBeNull();
   });
+  it('gets every dish on the Toast menu right (menu checked 2026-12-02)', () => {
+    // Every biryani on the menu, as Toast names them (with the menu number in front).
+    for (const name of ['121. Hyderabadi Veg Dum Biryani', '122. Ulavacharu Veg Dum Biryani', '123. Gongura Veg Dum Biryani',
+      '124. Avakai Veg Dum Biryani', '125. Paneer Biryani', '126. Ulavacharu Paneer Biryani', '127. Egg Biryani',
+      '128. Ulavacharu Egg Biryani', '129. Hyderabadi Chicken Dum Biryani', '130. Gongura Chicken Biryani',
+      '131. Ulavacharu Chicken Biryani', '132. Avakai Chicken Biryani', '133. Vijayawada Boneless Chicken Biryani',
+      '134. Lamb Fry Biryani', '135. Goat Fry Biryani', '136. Ulavacharu Goat Biryani', '137. Fish Biryani', '138. Shrimp Biryani'])
+      expect(ruleFor(name)?.extras, name).toEqual(['Raita', 'Salan']);
+    // Resampatti dishes are appetizers; fried rice and plain rice are not biryani.
+    for (const name of ['38. Resampatti Chicken', '39. Resampatti Shrimp', '13. Resampatti Gobi', '143. Chicken Fried Rice',
+      '171. Basmati Rice', 'Curd Rice', '42. Chicken Pepper Fry'])
+      expect(ruleFor(name), name).toBeNull();
+    // The menu number is not part of the name: dish 65 is Malai Kofta, not a "65" dry item.
+    expect(ruleFor('65. Malai Kofta')).toBeNull();
+    expect(ruleFor('5. Gobi 65')?.extras).toEqual(['Mint Chutney']);
+    expect(ruleFor('31. Chicken 65')?.extras).toEqual(['Mint Chutney']);
+    // The menu's beetroot tikki has cheese in its name; its chaat comes with its own chutneys.
+    expect(ruleFor('8. Beetroot Mozzarella Cheese Tikki (3 pc)')?.extras).toEqual(['Chilli Dip']);
+    expect(ruleFor('22. Beetroot Mozzarella Cheese Tikki Chaat')).toBeNull();
+  });
+  it('an "Extra Raita" ordered from the menu counts as the raita', () => {
+    expect(amounts([
+      { name: '135. Goat Fry Biryani', qty: 1, unit: 'Half tray' },
+      { name: 'Extra Raita', qty: 32, unit: 'Oz' },
+    ])).toEqual({ Salan: '24 Oz' });
+  });
   it('a "1/2" with no unit is half a tray', () => {
     expect(amounts([{ name: 'Paneer Vijayawada Biryani', qty: 0.5, unit: '' }])).toEqual({ Raita: '24 Oz', Salan: '24 Oz' });
   });
