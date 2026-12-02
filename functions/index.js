@@ -8,6 +8,7 @@ import { getMessaging } from 'firebase-admin/messaging';
 import { logger } from 'firebase-functions';
 import { defineSecret } from 'firebase-functions/params';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { onMessagePublished } from 'firebase-functions/v2/pubsub';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { onTaskDispatched } from 'firebase-functions/v2/tasks';
@@ -15,7 +16,9 @@ import {
   ALL_TRIES, afterWrong, appName, cleanName, CODE_RE, CODE_RULE, codeMatches, DEVICE_TRIES, deviceModel, hashCode, MAX_DEVICES,
   mayManage, SEEN_EVERY_MS, shortId, staleDevices, triesLeft, waitMinutes,
 } from './devices.js';
+import { BUDGET_TOPIC, budgetCheck, readBudget } from './budget.js';
 import { editAlertFor, kitchenEdit } from './edits.js';
+import { kitchenCheck } from './kitchenWatch.js';
 import { checkRequest, LIMIT_REACHED, menuNames, readError, readOrderPhoto, takeDailyRead, UNREADABLE, UNREADABLE_TEXT } from './readOrder.js';
 import { alertFor, chunks, deadTokens, onRing, planReminder, sendShouldRetry, shouldSchedule, TIME_ZONE } from './reminders.js';
 import { restaurantDay, SUMMARY_WINDOW_MS, summaryFor, todaysOrders } from './summary.js';
@@ -146,6 +149,55 @@ export const morningSummary = onSchedule(
     await sendToAllDevices(alert, `summary-${restaurantDay(now)}`);
   },
 );
+
+// ---------- Kitchen tablet gone quiet ----------
+
+/** Every 5 minutes: if the kitchen tablet stopped reporting in (heartbeats/kitchen) while people are in the
+ *  kitchen (staff schedule hours, not the break), the phones get one alert, and one more when it is back.
+ *  What was sent is kept in serverState/kitchenSilent (server only). See kitchenWatch.js. */
+export const kitchenWatch = onSchedule(
+  { schedule: '*/5 * * * *', timeZone: TIME_ZONE, retryCount: 0, maxInstances: 1, memory: '256MiB' },
+  async () => {
+    const db = getFirestore();
+    const stateRef = db.doc('serverState/kitchenSilent');
+    const [beat, staff, saved] = await Promise.all([db.doc('heartbeats/kitchen').get(), db.doc('singletons/staffConfig').get(), stateRef.get()]);
+    const { alert, state } = kitchenCheck({
+      lastSeen: beat.get('lastSeen'),
+      state: saved.exists ? saved.data() : null,
+      staff: staff.exists ? staff.data() : null,
+      now: Date.now(),
+    });
+    if (alert) {
+      const result = await sendToAllDevices(alert, 'kitchen-silent', 'high');
+      if (result.sent === 0 && result.failed > 0) return; // sends failed: try again on the next check
+      logger.warn(`kitchenWatch: ${alert.title}`);
+    }
+    if (state === null) await stateRef.delete();
+    else if (state) await stateRef.set(state);
+  },
+);
+
+// ---------- Google Cloud budget ----------
+
+/** The billing budget (set up once in the Google Cloud console, connected to the BUDGET_TOPIC topic) posts here.
+ *  Each new threshold passed in a month (e.g. 50%, 90%, 100%) sends one alert. See budget.js. */
+export const budgetAlert = onMessagePublished({ topic: BUDGET_TOPIC, retry: false, maxInstances: 1, memory: '256MiB' }, async (event) => {
+  let json = null;
+  try {
+    json = event.data.message.json;
+  } catch {
+    // not JSON: ignored below
+  }
+  const msg = readBudget(json);
+  if (!msg) return void logger.warn('budgetAlert: could not read the budget message');
+  const stateRef = getFirestore().doc('serverState/budget');
+  const saved = await stateRef.get();
+  const { alert, state } = budgetCheck(msg, saved.exists ? saved.data() : null);
+  logger.info(`budgetAlert: ${msg.cost} of ${msg.budget} ${msg.currency} this month (${msg.month})`);
+  if (!alert) return;
+  const result = await sendToAllDevices(alert, `budget-${msg.month}`, 'high');
+  if (result.sent > 0 && state) await stateRef.set(state);
+});
 
 // ---------- Toast menu ----------
 
