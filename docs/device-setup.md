@@ -74,6 +74,19 @@ Phones can get a 1-hour reminder before each catering order, a 9:00 AM "Today's 
 3. The **Tabla Android app** (the one on the TVs and the kitchen tablet) can't get phone alerts. Use Chrome or the Home Screen app on phones.
 4. Test: add an order due in a bit over 1 hour; the phone should buzz about 1 hour before.
 
+**Kitchen tablet not working.** The kitchen tablet reports in every 2 minutes. If it goes quiet for 15 minutes while people are in the kitchen (the hours in Manager > Staff > Settings, from prep start to closing, not during the break), manager phones with alerts on (not the front app) get "Kitchen tablet is not working", and "Kitchen tablet is back" once it reports again. It alerts at most once per silence a day, and gives the tablet 10 minutes after opening and after the break to come on.
+
+### Google Cloud budget alert (once)
+
+Firebase is on the Blaze plan, which has no spending cap. A budget sends an alert to the manager phones (and an email) when the month's bill passes 50%, 90% and 100% of an amount you pick. It never stops the app.
+
+1. Open console.cloud.google.com > **Billing** > **Budgets & alerts** > **Create budget**.
+2. Name: `Tabla`. Projects: **tabla-eco-2e94b**. Next.
+3. Amount: **Specified amount**, e.g. **$10** a month. Next.
+4. Thresholds: keep 50%, 90%, 100% (Actual).
+5. Tick **Connect a Pub/Sub topic to this budget**, pick project **tabla-eco-2e94b**, topic **budget-alerts**. (It exists once the server update is live.)
+6. Finish. Google checks the bill a few times a day; the phones get one alert each time a new threshold is passed in a month.
+
 ## Approved devices and the restaurant code
 
 The app can be locked so that only the restaurant's own phones, tablets and TVs open it. Someone who gets hold of a link sees a "restaurant code" screen and nothing else.

@@ -130,6 +130,9 @@ test('pushTokens: a device can save its own token, but nobody can read the list'
   await assertSucceeds(setDoc(doc(db, 'pushTokens/p1'), { token: 'abc', device: 'Manager phone', updatedAt: 1 }));
   await assertFails(getDoc(doc(db, 'pushTokens/p1')));
   await assertFails(setDoc(doc(db, 'pushTokens/p2'), { token: 'abc', device: 'x', updatedAt: 1, extra: 1 }));
+  await assertSucceeds(setDoc(doc(db, 'pushTokens/p3'), { token: 'abc', device: 'x', updatedAt: 1, app: 'manager' }));
+  await assertSucceeds(setDoc(doc(db, 'pushTokens/p4'), { token: 'abc', device: 'x', updatedAt: 1, app: 'front' }));
+  await assertFails(setDoc(doc(db, 'pushTokens/p5'), { token: 'abc', device: 'x', updatedAt: 1, app: 'kitchen' }));
 });
 
 test('toastMenu: screens can read it, only the server writes it', async () => {

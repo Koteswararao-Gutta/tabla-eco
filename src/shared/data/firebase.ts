@@ -591,7 +591,15 @@ export class FirebaseStore implements DataStore {
     const reg = await navigator.serviceWorker.register(swUrl());
     const token = await getToken(getMessaging(this.app), { vapidKey, serviceWorkerRegistration: reg });
     await this.ready;
-    await fsSet(doc(this.db, 'pushTokens', pushId()), { token, device: navigator.userAgent.slice(0, 200), updatedAt: this.now() });
+    const entry = { token, device: navigator.userAgent.slice(0, 200), updatedAt: this.now() };
+    // Which app turned alerts on: some alerts (kitchen tablet not working, budget) go to the manager app only.
+    const app: 'front' | 'manager' = currentApp() === 'front' ? 'front' : 'manager';
+    try {
+      await fsSet(doc(this.db, 'pushTokens', pushId()), { ...entry, app });
+    } catch {
+      // Rules from before `app` existed (the site can go live a few minutes before the rules): save it without.
+      await fsSet(doc(this.db, 'pushTokens', pushId()), entry);
+    }
   }
 
   // ---------- reading paper orders ----------
