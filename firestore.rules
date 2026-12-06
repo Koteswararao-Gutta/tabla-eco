@@ -85,7 +85,9 @@ service cloud.firestore {
             || (request.resource.data.refundNote is string && request.resource.data.refundNote.size() <= 500))
         && (!('log' in request.resource.data) || (request.resource.data.log is list && request.resource.data.log.size() <= 500))
         && logKept()
-        && request.resource.data.updatedAt is number;
+        && request.resource.data.updatedAt is number
+        // 'manager' or 'front' (missing on addresses saved before it existed): manager-only alerts skip 'front'.
+        && (!('app' in request.resource.data) || request.resource.data.app in ['manager', 'front']);
     }
     // The money log is add-only: a save must keep every entry already saved, in the same order, at the start.
     function logKept() {
@@ -104,7 +106,9 @@ service cloud.firestore {
         && request.resource.data.lines is list && request.resource.data.lines.size() <= 300
         && request.resource.data.total is number
         && (!('deletedAt' in request.resource.data) || request.resource.data.deletedAt == null || request.resource.data.deletedAt is number)
-        && request.resource.data.updatedAt is number;
+        && request.resource.data.updatedAt is number
+        // 'manager' or 'front' (missing on addresses saved before it existed): manager-only alerts skip 'front'.
+        && (!('app' in request.resource.data) || request.resource.data.app in ['manager', 'front']);
     }
     match /staffWeeks/{id}  { allow read: if allowed(); allow create, update: if allowed() && small(); allow delete: if allowed(); }
     match /heartbeats/{id}  { allow read: if allowed(); allow create, update: if allowed() && small(); allow delete: if allowed(); }
@@ -115,14 +119,16 @@ service cloud.firestore {
     match /pushTokens/{id} {
       allow read: if false;
       allow create, update: if allowed()
-        && request.resource.data.keys().hasOnly(['token', 'device', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['token', 'device', 'updatedAt', 'app'])
         && request.resource.data.keys().hasAll(['token', 'device', 'updatedAt'])
         && request.resource.data.token is string
         && request.resource.data.token.size() > 0
         && request.resource.data.token.size() <= 400
         && request.resource.data.device is string
         && request.resource.data.device.size() <= 200
-        && request.resource.data.updatedAt is number;
+        && request.resource.data.updatedAt is number
+        // 'manager' or 'front' (missing on addresses saved before it existed): manager-only alerts skip 'front'.
+        && (!('app' in request.resource.data) || request.resource.data.app in ['manager', 'front']);
     }
     // Toast menu: saved only by the server (reportToastMenu, fed by the kitchen tablet); screens can read it.
     match /toastMenu/{id}   { allow read: if allowed(); allow write: if false; }

@@ -1,5 +1,5 @@
 name: Deploy server code
-# Deploys functions/ (photo-to-order, reminders, morning summary, Toast menu sync), firestore.rules and
+# Deploys functions/ (photo-to-order, reminders, morning summary, Toast menu sync, kitchen-silent and budget alerts), firestore.rules and
 # firestore.indexes.json to Firebase, then checks the apps' list queries work on the live database
 # after the Tests workflow passed on main (Firebase skips functions whose code didn't change).
 # Needs two repository secrets: FIREBASE_SERVICE_ACCOUNT (JSON key) and ANTHROPIC_API_KEY.
