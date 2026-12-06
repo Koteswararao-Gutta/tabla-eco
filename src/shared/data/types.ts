@@ -44,6 +44,50 @@ export interface PosterInfo {
   title?: string;
   note?: string;
   menuKey?: string | null;
+  /** Boards: one id shared by all the pictures of one board (all its parts, both TVs), kept when it is made again.
+   *  Missing on boards made before automatic updates. */
+  boardId?: string | null;
+  /** Boards: which dish goes where on every part, and the names shown. Kept when only prices or stock change. */
+  layout?: BoardLayout | null;
+  /** Boards: the group's dish ids and names when the layout was made; a different one means dishes were added,
+   *  removed or renamed, and the board is laid out again (by Claude). */
+  structure?: string | null;
+  /** When this picture was made (store time). */
+  madeAt?: number | null;
+  /** Set on a board laid out again by itself (new or removed dishes): the picture it replaced on the TVs, kept
+   *  for Undo, or null when it went into a new spot. Missing on pictures made by hand or for price changes. */
+  replaced?: string | null;
+  auto?: boolean;
+  /** Undo was tapped while the menu was like this (menuKey): don't update it by itself again until it changes. */
+  hold?: string | null;
+  /** Updating by itself failed while the menu was like this (menuKey): don't try again until it changes. */
+  failedKey?: string | null;
+}
+
+/** Where each dish goes on a menu board (PosterInfo.layout). */
+export interface BoardLayout {
+  parts: BoardPart[];
+  /** Dish id -> the name shown. */
+  names: Record<string, string>;
+}
+
+/** One picture pair of a board: dish ids top to bottom on each TV, and up to two photos (dish ids) per TV. */
+export interface BoardPart {
+  left: string[];
+  right: string[];
+  photosLeft: string[];
+  photosRight: string[];
+}
+
+/** store.boardLayout: what Claude is asked to lay out. */
+export interface BoardLayoutRequest {
+  title: string;
+  note: string;
+  items: { id: string; name: string; price: number | null; soldOut: boolean; hasPhoto: boolean }[];
+  previous: BoardLayout | null;
+  parts: number;
+  /** Why the last layout was turned down (the look check), so the next one fixes it. */
+  feedback?: string;
 }
 
 /** A video an ad plays. Never changed in place: a new video gets a new src. */

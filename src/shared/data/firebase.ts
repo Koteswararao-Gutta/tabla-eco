@@ -43,7 +43,7 @@ import { clean, isAppend, isRemove, newId, storedVideoId } from './store';
 import { bestOffset, CLOCK_SAMPLES, keepListening, queued, scheduleClockSync, singleFlight, type ClockSample } from './resync';
 import { vapidKey } from './firebaseConfig';
 import { swUrl } from './sw';
-import type { AlertState, CollectionName, Collections, DeviceAccess, DeviceAction, Picture, PictureVideo, ScannedOrder } from './types';
+import type { AlertState, BoardLayout, BoardLayoutRequest, CollectionName, Collections, DeviceAccess, DeviceAction, Picture, PictureVideo, ScannedOrder } from './types';
 import { currentApp } from './access';
 
 /** Largest picture we store, in bytes before base64 (base64 adds a third; the limit per document is 1 MB). */
@@ -619,6 +619,36 @@ export class FirebaseStore implements DataStore {
     if (text.trim().length < 5) throw new Error('Please paste the customer’s message first.');
     if (text.length > 8000) throw new Error('That message is too long. Please paste only the order part.');
     return this.readOrder({ text }, 'message');
+  }
+
+  async boardLayout(req: BoardLayoutRequest): Promise<BoardLayout | null> {
+    await this.ready;
+    const { getFunctions, httpsCallable } = await import('firebase/functions');
+    try {
+      return (await httpsCallable<BoardLayoutRequest, BoardLayout>(getFunctions(this.app), 'boardLayout', { timeout: 150_000 })(req)).data;
+    } catch (e) {
+      console.warn('boardLayout', e);
+      throw new Error('The new menu board could not be laid out right now.');
+    }
+  }
+
+  async boardCheck(req: { title: string; left: string; right: string }): Promise<{ ok: boolean; problems: string }> {
+    await this.ready;
+    const { getFunctions, httpsCallable } = await import('firebase/functions');
+    try {
+      return (await httpsCallable<typeof req, { ok: boolean; problems: string }>(getFunctions(this.app), 'boardCheck', { timeout: 150_000 })(req)).data;
+    } catch (e) {
+      console.warn('boardCheck', e);
+      throw new Error('The new menu board could not be checked right now.');
+    }
+  }
+
+  async boardAlert(req: { title: string; what: 'updated' | 'failed' }): Promise<void> {
+    try {
+      await this.call('boardAlert', req);
+    } catch (e) {
+      console.warn('boardAlert', e);
+    }
   }
 
   async menuPhoto(itemId: string): Promise<Blob | null> {

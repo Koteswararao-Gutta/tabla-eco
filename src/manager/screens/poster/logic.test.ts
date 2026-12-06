@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boardSides, cleanName, isNonVeg, menuKey, pairFor, partsFor, priceText, rowSize, searchMenu, splitEven, type MenuGroup } from './logic';
+import { autoLayout, boardSides, cleanName, isNonVeg, menuKey, pairFor, partsFor, priceText, rowSize, searchMenu, splitEven, structureKey, type MenuGroup } from './logic';
 
 const group = (name: string, items: [string, number | null, boolean?, string?][]): MenuGroup => ({
   id: name.toLowerCase(),
@@ -42,7 +42,7 @@ describe('poster logic', () => {
     expect(partsFor(25)).toBe(2);
   });
 
-  it('splits a board across the two TVs and leaves out sold-out dishes', () => {
+  it('splits a board across the two TVs and keeps sold-out dishes greyed in place', () => {
     const g = group('Tabla Biryanis', [
       ['121. Veg Dum Biryani', 13.99, false, 'https://x.test/a.jpg'],
       ['127. Egg Biryani', 15.99],
@@ -50,35 +50,55 @@ describe('poster logic', () => {
       ['135. Goat Fry Biryani', 18.99, false, 'https://x.test/b.jpg'],
       ['137. Fish Biryani', null],
     ]);
-    const { left, right } = boardSides(g, 0, 1);
-    expect(left.rows.map((r) => r.name)).toEqual(['Veg Dum Biryani', 'Egg Biryani']);
+    const layout = autoLayout(g);
+    const { left, right } = boardSides(g, layout, 0);
+    expect(left.rows.map((r) => r.name)).toEqual(['Veg Dum Biryani', 'Egg Biryani', 'Chicken Dum Biryani']);
+    expect(left.rows.map((r) => r.soldOut)).toEqual([false, false, true]);
     expect(right.rows.map((r) => r.name)).toEqual(['Goat Fry Biryani', 'Fish Biryani']);
-    expect(left.rows.map((r) => r.nonVeg)).toEqual([false, true]);
+    expect(left.rows.map((r) => r.nonVeg)).toEqual([false, true, true]);
     expect(right.rows[1].price).toBe('');
     expect(left.photoIds).toEqual(['Tabla Biryanis-0']);
     expect(right.photoIds).toEqual(['Tabla Biryanis-3']);
   });
 
+  it('draws from a saved layout: its order and names, without dishes that left the menu', () => {
+    const g = group('G', [['A', 1], ['B', 2], ['C', 3]]);
+    const layout = { parts: [{ left: ['G-2', 'gone'], right: ['G-0', 'G-1'], photosLeft: [], photosRight: [] }], names: { 'G-2': 'Short C' } };
+    const { left, right } = boardSides(g, layout, 0);
+    expect(left.rows.map((r) => r.name)).toEqual(['Short C']);
+    expect(right.rows.map((r) => r.name)).toEqual(['A', 'B']);
+  });
+
   it('shows no veg marks on drinks or on a group with no meat', () => {
-    expect(boardSides(group('Desserts', [['Gulab Jamun', 4.99], ['Rasmalai', 4.99]]), 0, 1).left.rows[0].nonVeg).toBeNull();
-    expect(boardSides(group('Non-Alcoholic Beverages', [['Mango Lassi', 4.99], ['Egg coffee', 4.99]]), 0, 1).left.rows[0].nonVeg).toBeNull();
+    const d = group('Desserts', [['Gulab Jamun', 4.99], ['Rasmalai', 4.99]]);
+    expect(boardSides(d, autoLayout(d), 0).left.rows[0].nonVeg).toBeNull();
+    const b = group('Non-Alcoholic Beverages', [['Mango Lassi', 4.99], ['Egg coffee', 4.99]]);
+    expect(boardSides(b, autoLayout(b), 0).left.rows[0].nonVeg).toBeNull();
   });
 
   it('gives each part of a long board its own dishes', () => {
     const g = group('Long', Array.from({ length: 30 }, (_, i) => [`Dish ${i}`, 10] as [string, number]));
-    const a = boardSides(g, 0, 2);
-    const b = boardSides(g, 1, 2);
+    const layout = autoLayout(g);
+    expect(layout.parts).toHaveLength(2);
+    const a = boardSides(g, layout, 0);
+    const b = boardSides(g, layout, 1);
     expect(a.left.rows.length + a.right.rows.length).toBe(15);
     expect(b.left.rows[0].name).toBe('Dish 15');
   });
 
-  it('changes the menu key when a price, a name or stock changes, not otherwise', () => {
+  it('tells a price or stock change from new, removed or renamed dishes', () => {
     const g = group('G', [['A', 1], ['B', 2]]);
     const key = menuKey(g);
+    const shape = structureKey(g);
     expect(menuKey(group('G', [['A', 1], ['B', 2]]))).toBe(key);
-    expect(menuKey(group('G', [['A', 1], ['B', 3]]))).not.toBe(key);
-    expect(menuKey(group('G', [['A', 1], ['B', 2, true]]))).not.toBe(key);
-    expect(menuKey(group('G', [['A', 1], ['C', 2]]))).not.toBe(key);
+    for (const changed of [group('G', [['A', 1], ['B', 3]]), group('G', [['A', 1], ['B', 2, true]])]) {
+      expect(menuKey(changed)).not.toBe(key);
+      expect(structureKey(changed)).toBe(shape);
+    }
+    for (const changed of [group('G', [['A', 1], ['C', 2]]), group('G', [['A', 1], ['B', 2], ['D', 4]]), group('G', [['A', 1]])]) {
+      expect(menuKey(changed)).not.toBe(key);
+      expect(structureKey(changed)).not.toBe(shape);
+    }
   });
 
   it('keeps rows readable from afar', () => {

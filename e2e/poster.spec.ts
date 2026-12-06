@@ -41,43 +41,83 @@ test('makes a special poster for TV 1 and TV 2 from a menu dish', async ({ conte
   expect(order[1]).toBe(made.id);
 });
 
-test('makes a menu board and offers to update it when the menu changes', async ({ context }) => {
+const setMenu = (page: Page, fn: string) =>
+  page.evaluate((src) => {
+    const all = JSON.parse(localStorage.getItem('tabla:toastMenu') || '{}');
+    const biryani = all.current.groups.find((g: { id: string }) => g.id === 'biryani');
+    new Function('g', src)(biryani);
+    all.current.changedAt = Date.now();
+    localStorage.setItem('tabla:toastMenu', JSON.stringify(all));
+  }, fn);
+
+/** Lets the kitchen tablet see the change, then moves its clock past the settle time. */
+const tick = async (kitchen: Page) => {
+  await kitchen.waitForTimeout(800);
+  await kitchen.clock.runFor(65_000);
+  for (let i = 0; i < 10; i++) {
+    await kitchen.waitForTimeout(300);
+    await kitchen.clock.runFor(1_000);
+  }
+};
+
+const boardSlot = async (page: Page) => {
+  const slots = await readCollection<Slot>(page, 'slots');
+  const pics = await readCollection<Pic>(page, 'pictures');
+  const board = slots.filter((s) => pics.find((p) => p.id === s.pictures.tv1)?.poster?.kind === 'board');
+  return { slots: board, pics };
+};
+
+test('a menu board keeps up with the menu by itself, and a re-laid-out board can be undone', async ({ context }) => {
   const page = await openScreen(context, '/manager/screens/tv1');
   await expect(page.getByTestId('slot')).toHaveCount(4);
-  await expect(page.getByTestId('menu-changed')).toHaveCount(0);
   await page.getByRole('button', { name: 'Add a picture', exact: true }).click();
   await page.getByTestId('make-poster').click();
   const sheet = page.getByRole('dialog');
   await sheet.getByRole('button', { name: 'Menu board' }).click();
   await page.getByTestId('poster-group').selectOption({ label: 'Biryani (5)' });
   await expect(page.getByTestId('poster-title')).toHaveValue('Biryani');
-  await expect(page.getByTestId('poster-board-line')).toContainText('5 dishes in stock, split across TV 1 and TV 2');
+  await expect(page.getByTestId('poster-board-line')).toContainText('5 dishes, split across TV 1 and TV 2');
   await expect(page.getByTestId('poster-preview').locator('canvas')).toHaveCount(2);
   await shot(page, 'poster-board-sheet');
   await page.getByTestId('poster-save').click();
   await expect(sheet).toBeHidden();
   await expect(page.getByTestId('slot')).toHaveCount(5);
-  const pics = await readCollection<Pic>(page, 'pictures');
-  const boards = pics.filter((p) => p.poster?.kind === 'board');
-  expect(boards.map((p) => p.poster?.side).sort()).toEqual(['left', 'right']);
-  const before = boards.map((p) => p.id).sort();
+  const first = await boardSlot(page);
+  expect(first.slots).toHaveLength(1);
+  const made = first.pics.find((p) => p.id === first.slots[0].pictures.tv1)!.poster as unknown as { boardId: string; layout: unknown };
+  expect(made.boardId).toBeTruthy();
 
-  // The Toast menu changes (a dish sells out): the page offers the update, which swaps in new pictures.
-  await page.evaluate(() => {
-    const all = JSON.parse(localStorage.getItem('tabla:toastMenu') || '{}');
-    const cur = all.current;
-    cur.groups.find((g: { id: string }) => g.id === 'biryani').items[0].soldOut = true;
-    localStorage.setItem('tabla:toastMenu', JSON.stringify(all));
-  });
+  // The kitchen tablet runs the updates. A dish sells out: drawn again quietly, same layout, no Undo.
+  const kitchen = await context.newPage();
+  await kitchen.clock.install();
+  await kitchen.goto('/#/kitchen');
+  await setMenu(page, 'g.items[0].soldOut = true;');
+  await tick(kitchen);
+  await expect.poll(async () => (await boardSlot(page)).slots[0]?.pictures.tv1, { timeout: 15_000 }).not.toBe(first.slots[0].pictures.tv1);
+  const second = await boardSlot(page);
+  const redrawn = second.pics.find((p) => p.id === second.slots[0].pictures.tv1)!.poster as Record<string, unknown>;
+  expect(redrawn.boardId).toBe(made.boardId);
+  expect(redrawn.layout).toEqual(made.layout);
+  expect(redrawn.auto).toBeUndefined();
+  // The old pictures are gone.
+  expect(second.pics.find((p) => p.id === first.slots[0].pictures.tv1)).toBeUndefined();
+
+  // A new dish: laid out again (on the live app by Claude, checked, then live), with Undo on the manager phone.
+  await setMenu(page, "g.items.push({ id: 'biryani-new', name: 'Ulavacharu Chicken Biryani', description: '', price: 16.99 });");
+  await tick(kitchen);
+  await expect.poll(async () => (await boardSlot(page)).slots[0]?.pictures.tv1, { timeout: 15_000 }).not.toBe(second.slots[0].pictures.tv1);
+  const third = await boardSlot(page);
+  const auto = third.pics.find((p) => p.id === third.slots[0].pictures.tv1)!.poster as Record<string, unknown>;
+  expect(auto).toMatchObject({ auto: true, replaced: second.slots[0].pictures.tv1 });
   await page.reload();
-  await expect(page.getByTestId('menu-changed')).toContainText('1 menu board is out of date');
-  await shot(page, 'poster-menu-changed');
-  await page.getByTestId('menu-changed').getByRole('button', { name: 'Update' }).click();
-  await expect(page.getByTestId('menu-changed')).toHaveCount(0);
-  const slots = await readCollection<Slot>(page, 'slots');
-  const after = await readCollection<Pic>(page, 'pictures');
-  const board = slots.find((s) => after.find((p) => p.id === s.pictures.tv1)?.poster?.kind === 'board')!;
-  expect([board.pictures.tv1, board.pictures.tv2].sort()).not.toEqual(before);
-  // The old board pictures are gone.
-  for (const id of before) expect(after.find((p) => p.id === id)).toBeUndefined();
+  await expect(page.getByTestId('board-undo')).toContainText('Biryani menu board was updated by itself');
+  await shot(page, 'poster-board-undo');
+  await page.getByTestId('board-undo').getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByTestId('board-undo')).toHaveCount(0);
+  const fourth = await boardSlot(page);
+  expect(fourth.slots[0].pictures).toEqual(second.slots[0].pictures);
+  // After Undo it stays put for this menu, even with the kitchen tablet running.
+  await tick(kitchen);
+  await page.waitForTimeout(1500);
+  expect((await boardSlot(page)).slots[0].pictures).toEqual(second.slots[0].pictures);
 });

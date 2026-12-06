@@ -10,6 +10,7 @@ import { kitchenOrders } from '../manager/catering/safety';
 import { guardTaps, ignoreGuardedTap } from '../manager/catering/tapGuard';
 import { PIN_LENGTH, expectedPin, isUnlocked, pinFingerprint, press } from './pin';
 import { useToastBridge } from './toastBridge';
+import { useBoardAutoUpdate } from '../manager/screens/poster/auto';
 import { useBrowserFullscreen } from './fullscreen';
 import { KitchenNotice } from './notice';
 import { ackPatch, dueReminders, whenText, onSoundChange, soundIsOn, staffedAt, wakeAudio, type KitchenOrder } from './reminder';
@@ -30,6 +31,7 @@ const UNLOCK_KEY = 'kitchenUnlock';
 export default function Kitchen() {
   useHeartbeat('kitchen');
   useToastBridge(); // passes the tablet's hourly Toast menu read to the server
+  useBoardAutoUpdate(); // keeps the menu boards on the TVs in step with that menu
   useBrowserFullscreen();
   const pin = expectedPin(useSingleton('settings'));
   // Stays unlocked through reloads and restarts, until someone taps Lock or the manager changes the PIN.
