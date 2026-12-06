@@ -34,7 +34,7 @@ describe('ranges', () => {
     expect(bucketsFor(periodOf('month', at(18, 12)))).toHaveLength(30);
     const q = bucketsFor({ from: at(1, 0, 0, 8), to: at(1, 0, 0, 11) }); // Sep 1 (Tue) – Nov 30
     expect(q[0]).toMatchObject({ from: at(1, 0, 0, 8), to: at(7, 0, 0, 8) }); // cut at the first Monday
-    expect(q.at(-1)!.to).toBe(at(1, 0, 0, 11));
+    expect(q[q.length - 1]!.to).toBe(at(1, 0, 0, 11));
     const y = bucketsFor(periodOf('year', at(18, 12)));
     expect(y.map((b) => b.label).join('')).toBe('JFMAMJJASOND');
     // Every millisecond of the range is in exactly one bar.

@@ -54,7 +54,7 @@ function SaveFailed() {
 
 export function App() {
   return (
-    <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <HashRouter>
       {/* Once the app is locked (More > Devices), a device that isn't approved gets the code screen instead. */}
       <AccessGate>
         <Routes>

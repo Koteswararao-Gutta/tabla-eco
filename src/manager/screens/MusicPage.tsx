@@ -139,7 +139,7 @@ function MusicForm({ initial }: { initial: MusicSettings }) {
   // A removed picture leaves the clip at once; its stored file is deleted only when Undo is no longer offered.
   const [removed, setRemoved] = useState<{ id: string; index: number } | null>(null);
   const removedRef = useRef(removed);
-  const undoTimer = useRef<ReturnType<typeof setTimeout>>();
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const slotsRef = useRef(slots);
   slotsRef.current = slots;
   const finishRemove = useCallback(() => {
