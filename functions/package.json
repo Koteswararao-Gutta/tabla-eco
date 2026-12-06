@@ -10,7 +10,7 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.10.0",
+    "@anthropic-ai/sdk": "1.14.0",
     "firebase-admin": "14.5.1",
     "firebase-functions": "7.4.0",
     "zod": "4.6.7"
