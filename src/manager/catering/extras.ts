@@ -34,8 +34,8 @@ export const EXTRA_RULES: ExtraRule[] = [
   { dishes: ['vij'], except: ['curry', 'fry', 'masala', 'gravy', '65'], extras: ['Raita', 'Salan'], ozPerTray: 48 },
   // 2 oz of each for every 2 samosas.
   { dishes: ['samosa'], except: ['chaat'], extras: ['Mint Chutney', 'Tamarind Chutney'], ozPerPiece: 1 },
-  // 2 oz for every 4 tikkis.
-  { dishes: ['beetroot tikki', 'beet tikki', 'croquet'], extras: ['Chilli Dip'], ozPerPiece: 0.5 },
+  // 2 oz for every 4 tikkis. The menu's "Beetroot Mozzarella Cheese Tikki" included; the chaat has its own.
+  { dishes: ['beetroot', 'beet tikki', 'croquet'], except: ['chaat'], extras: ['Chilli Dip'], ozPerPiece: 0.5 },
   // Dry items. 1/4 tray: 16 oz. 1/2 tray: 24 oz. Full tray: 38 oz.
   { dishes: ['65', 'kebab', 'kabab', 'kabob', 'kebob'], extras: ['Mint Chutney'], trayTable: [[0.25, 16], [0.5, 24], [1, 38]] },
 ];
@@ -62,7 +62,8 @@ const QUARTER_TRAY_OZ = 48;
 
 /** The rule for a dish name, or null. */
 export function ruleFor(name: string): ExtraRule | null {
-  const n = ` ${name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
+  // The menu's own number in front ("65. Malai Kofta", "121. Hyderabadi Veg Dum Biryani") isn't part of the dish.
+  const n = ` ${name.replace(/^\s*\d+\s*[.)]\s*/, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
   // A number must be the whole word ("65", not "650"); a word may go on ("croquet" finds "Croquettes").
   const has = (w: string) => n.includes(/^\d+$/.test(w) ? ` ${w} ` : ` ${w}`);
   return EXTRA_RULES.find((r) => r.dishes.some(has) && !(r.except ?? []).some(has)) ?? null;
@@ -100,13 +101,16 @@ export interface Extra {
 }
 
 const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
+/** A dish row that is itself an extra: "Raita", or the menu's "Extra Raita" / "172. Extra Salan". */
+const asExtra = (s: string) => plain(s.replace(/^\s*\d+\s*[.)]\s*/, '')).replace(/^extra/, '');
 
 /** The extras for the order's dish lines, in rule order, each added up over all its dishes. When one of
  *  its dishes has no amount that can be worked out, the extra's amount is left empty to fill in (a part
- *  sum would be too little). An extra that is already ordered as a dish of its own ("Raita") isn't added. */
+ *  sum would be too little). An extra that is already ordered as a dish of its own ("Raita", "Extra Raita")
+ *  isn't added. */
 export function extrasFor(lines: { name: string; qty: number | null; unit: string }[], skipOrdered = true): Extra[] {
   const total = new Map<string, number | null>();
-  const ordered = new Set(skipOrdered ? lines.map((l) => plain(l.name)) : []);
+  const ordered = new Set(skipOrdered ? lines.map((l) => asExtra(l.name)) : []);
   for (const l of lines) {
     const rule = l.name.trim() ? ruleFor(l.name) : null;
     if (!rule) continue;
