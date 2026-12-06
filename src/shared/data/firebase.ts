@@ -621,6 +621,17 @@ export class FirebaseStore implements DataStore {
     return this.readOrder({ text }, 'message');
   }
 
+  async menuPhoto(itemId: string): Promise<Blob | null> {
+    try {
+      const res = await this.call<{ type: string; data: string } | null>('menuPhoto', { itemId });
+      if (!res || typeof res.data !== 'string' || !/^image\/(jpeg|png|webp)$/.test(res.type)) return null;
+      return fromBase64(res.data, res.type);
+    } catch (e) {
+      console.warn('menuPhoto', e);
+      return null;
+    }
+  }
+
   async reportToastMenu(report: ToastMenuReport): Promise<void> {
     await this.ready;
     const { getFunctions, httpsCallable } = await import('firebase/functions');

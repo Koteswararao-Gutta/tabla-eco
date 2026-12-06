@@ -72,6 +72,11 @@ export interface DataStore {
   /** Same as readOrderPhoto, for a customer's text message or email pasted into the New order sheet. */
   readOrderText(text: string): Promise<ScannedOrder>;
 
+  /** Screens > Make a poster: the photo of a Toast menu dish (by item id), fetched by the server (Toast's
+   *  pictures can't be drawn on a poster straight from their site). null when the dish has no photo or it
+   *  can't be fetched. LocalStore returns null. */
+  menuPhoto(itemId: string): Promise<Blob | null>;
+
   /** Kitchen tablet app: sends the menu it read from Tabla's Toast ordering page (or why it couldn't) to the
    *  server, which saves it to toastMenu/current. Throws when it can't reach the server. LocalStore does nothing. */
   reportToastMenu(report: ToastMenuReport): Promise<void>;
