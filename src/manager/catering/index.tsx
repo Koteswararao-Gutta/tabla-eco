@@ -111,7 +111,7 @@ export default function Catering() {
   const [tagsFor, setTagsFor] = useState<Order | null>(null);
   // "Marked completed" / "Deleted" toast with Undo, for a few seconds.
   const [done, setDone] = useState<{ what: string; name: string; undo: () => Promise<void> } | null>(null);
-  const doneTimer = useRef<ReturnType<typeof setTimeout>>();
+  const doneTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(doneTimer.current), []);
   const showUndo = (what: string, name: string, undo: () => Promise<void>) => {
     clearTimeout(doneTimer.current);

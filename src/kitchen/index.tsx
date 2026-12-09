@@ -223,7 +223,7 @@ function Board({ orders, now, banner, note, onLock }: { orders: Order[] | null; 
     };
   }, [away]);
   const [undo, setUndo] = useState<{ id: string; name: string } | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -357,7 +357,7 @@ function Board({ orders, now, banner, note, onLock }: { orders: Order[] | null; 
 
 /** One tap opens the order's options; a double tap marks it completed (Undo shows after). */
 function useTaps(onTap: () => void, onDoubleTap: () => void) {
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const taps = useRef({ onTap, onDoubleTap });
   taps.current = { onTap, onDoubleTap };
   useEffect(() => () => clearTimeout(timer.current), []);

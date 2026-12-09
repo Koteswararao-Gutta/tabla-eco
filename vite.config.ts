@@ -11,6 +11,8 @@ export default defineConfig({
   // Two pages: index.html (manager app, TVs, kitchen) and front/index.html (the front app's own page, so a phone
   // saves it to the Home Screen as the Front app; see the note in front/index.html).
   build: {
+    // Same browsers as before the Vite 8 upgrade (its default only covers 2023+ browsers): older TV and phone browsers.
+    target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
     manifest: 'asset-manifest.json',
     rollupOptions: { input: { index: fileURLToPath(new URL('./index.html', import.meta.url)), front: fileURLToPath(new URL('./front/index.html', import.meta.url)) } },
   },

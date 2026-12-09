@@ -92,7 +92,9 @@ async function networkFirst(event, shellKey) {
 
 async function cacheFirst(req) {
   const cache = await caches.open(CACHE);
-  const hit = await cache.match(req);
+  // ignoreVary: the files' names carry their version, and a server that answers "Vary: Origin" (like Vite's
+  // preview) would otherwise never match the copy kept without an Origin header.
+  const hit = await cache.match(req, { ignoreVary: true });
   if (hit) return hit;
   const res = await fetch(req);
   if (res.ok) cache.put(req, res.clone()).catch(() => {});

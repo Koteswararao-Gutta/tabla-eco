@@ -25,7 +25,7 @@ describe('saving while another phone changed things', () => {
     const m = mergeConfig(base, local, latest);
     expect(m.people[0].name).toBe('Tarun K');
     expect(m.people.some((p) => p.id === base.people[1].id)).toBe(false);
-    expect(m.people.at(-1)!.name).toBe('New');
+    expect(m.people[m.people.length - 1]!.name).toBe('New');
     expect(m.settings.minStaff).toBe(4);
   });
 
