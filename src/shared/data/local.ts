@@ -6,7 +6,7 @@
 import { matchesFilter, recentSince, type CollectionFilter } from './filter';
 import type { DataStore, Unsubscribe, WithId } from './store';
 import { clean, isAppend, isRemove, newId, sameValue, storedVideoId } from './store';
-import type { AlertState, CollectionName, Collections, DeviceAccess, DeviceAction, DeviceRecord, Picture, PictureVideo, ScannedOrder } from './types';
+import type { AlertState, BoardLayout, CollectionName, Collections, DeviceAccess, DeviceAction, DeviceRecord, Picture, PictureVideo, ScannedOrder } from './types';
 import { currentApp, mayManage } from './access';
 
 const PREFIX = 'tabla:';
@@ -320,6 +320,17 @@ export class LocalStore implements DataStore {
 
   /** No server here: the Toast menu is only saved on the live app. */
   async reportToastMenu(): Promise<void> {}
+
+  /** No server here: the app lays boards out by itself. */
+  async boardLayout(): Promise<BoardLayout | null> {
+    return null;
+  }
+
+  async boardCheck(): Promise<{ ok: boolean; problems: string }> {
+    return { ok: true, problems: '' };
+  }
+
+  async boardAlert(): Promise<void> {}
 
   /** No server here: posters are made without menu photos. */
   async menuPhoto(): Promise<Blob | null> {

@@ -312,17 +312,20 @@ export function drawBoard(ctx: CanvasRenderingContext2D, which: 'left' | 'right'
   d.side.rows.forEach((r, i) => {
     const y = top + i * row;
     const base = y + row / 2 + px * 0.36;
+    // A sold-out dish stays in its place, dimmed, with "Sold out today" where the price goes.
+    ctx.globalAlpha = r.soldOut ? 0.45 : 1;
     let x = listX;
     if (marks && r.nonVeg !== null) {
       vegMark(ctx, x, y + row / 2 - s / 2, s, r.nonVeg);
     }
     if (marks) x += s + 22;
-    ctx.font = font(500, px, SANS);
-    ctx.fillStyle = C.turmeric;
+    const right = r.soldOut ? 'Sold out today' : r.price;
+    ctx.font = r.soldOut ? font(500, Math.round(px * 0.72), SANS) : font(500, px, SANS);
+    ctx.fillStyle = r.soldOut ? C.dim : C.turmeric;
     ctx.textAlign = 'right';
-    ctx.fillText(r.price, listX + listW, base);
+    ctx.fillText(right, listX + listW, base);
     ctx.textAlign = 'left';
-    const priceW = r.price ? ctx.measureText(r.price).width + 28 : 0;
+    const priceW = right ? ctx.measureText(right).width + 28 : 0;
     const nameW = listX + listW - priceW - x;
     // Long names shrink a little before they are cut.
     let n = px;
@@ -333,6 +336,7 @@ export function drawBoard(ctx: CanvasRenderingContext2D, which: 'left' | 'right'
     }
     ctx.fillStyle = C.cream;
     ctx.fillText(ellipsize(ctx, r.name, nameW), x, base);
+    ctx.globalAlpha = 1;
     ctx.fillStyle = C.line;
     ctx.fillRect(listX, y + row - 2, listW, 2);
   });

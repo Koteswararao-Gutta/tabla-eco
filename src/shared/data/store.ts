@@ -6,7 +6,7 @@
 // Screens must never talk to localStorage, IndexedDB or Firebase directly.
 
 import type { CollectionFilter } from './filter';
-import type { AlertState, CollectionName, Collections, DeviceAccess, DeviceAction, Picture, PictureVideo, ScannedOrder } from './types';
+import type { AlertState, BoardLayout, BoardLayoutRequest, CollectionName, Collections, DeviceAccess, DeviceAction, Picture, PictureVideo, ScannedOrder } from './types';
 
 export type Unsubscribe = () => void;
 export type WithId<T> = T & { id: string };
@@ -76,6 +76,14 @@ export interface DataStore {
    *  pictures can't be drawn on a poster straight from their site). null when the dish has no photo or it
    *  can't be fetched. LocalStore returns null. */
   menuPhoto(itemId: string): Promise<Blob | null>;
+
+  /** Menu boards: Claude lays out a board whose dishes changed (server side). null: no server here (LocalStore),
+   *  so the app lays it out by itself. Throws with a plain message when it can't. */
+  boardLayout(req: BoardLayoutRequest): Promise<BoardLayout | null>;
+  /** Menu boards: Claude looks at the two drawn TV pictures (JPEG base64) before they go live. LocalStore: ok. */
+  boardCheck(req: { title: string; left: string; right: string }): Promise<{ ok: boolean; problems: string }>;
+  /** Menu boards: tells the manager phones a board changed by itself, or couldn't. Never throws. */
+  boardAlert(req: { title: string; what: 'updated' | 'failed' }): Promise<void>;
 
   /** Kitchen tablet app: sends the menu it read from Tabla's Toast ordering page (or why it couldn't) to the
    *  server, which saves it to toastMenu/current. Throws when it can't reach the server. LocalStore does nothing. */

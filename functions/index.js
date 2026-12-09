@@ -17,6 +17,7 @@ import {
   mayManage, SEEN_EVERY_MS, shortId, staleDevices, triesLeft, waitMinutes,
 } from './devices.js';
 import { BUDGET_TOPIC, budgetCheck, readBudget } from './budget.js';
+import { boardAlertFor, boardUsageDoc, checkBoard, checkCheckRequest, checkLayoutRequest, DAILY_LIMIT as BOARD_LIMIT, layoutBoard } from './boards.js';
 import { editAlertFor, kitchenEdit } from './edits.js';
 import { kitchenCheck } from './kitchenWatch.js';
 import { checkRequest, LIMIT_REACHED, menuNames, readError, readOrderPhoto, takeDailyRead, UNREADABLE, UNREADABLE_TEXT } from './readOrder.js';
@@ -265,6 +266,67 @@ export const menuPhoto = onCall({ memory: '256MiB', timeoutSeconds: 20, maxInsta
     logger.warn(`menuPhoto: could not fetch the photo of ${req.data?.itemId}`, e?.message ?? e);
     return null;
   }
+});
+
+// ---------- Menu boards (see boards.js) ----------
+
+/** Counts one Claude call for boards; false when today's limit is used up. */
+async function takeBoardCall(now = Date.now()) {
+  const db = getFirestore();
+  const ref = db.doc(boardUsageDoc(now));
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const count = snap.exists ? Number(snap.get('count')) || 0 : 0;
+    if (count >= BOARD_LIMIT) return false;
+    tx.set(ref, { count: count + 1, updatedAt: now });
+    return true;
+  });
+}
+
+/** A menu board's dishes changed: Claude lays it out again. Returns { parts, names }. Saves nothing. */
+export const boardLayout = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 120, memory: '256MiB', maxInstances: 2 }, async (req) => {
+  await mustBeAllowed(req);
+  const problem = checkLayoutRequest(req.data);
+  if (problem) throw new HttpsError('invalid-argument', problem);
+  if (!(await takeBoardCall())) throw new HttpsError('resource-exhausted', 'Daily limit for menu boards reached.');
+  try {
+    return await layoutBoard(new Anthropic({ apiKey: ANTHROPIC_API_KEY.value(), maxRetries: 2 }), req.data);
+  } catch (e) {
+    logger.error('boardLayout failed', e);
+    throw new HttpsError('unavailable', 'Could not lay out the board right now.');
+  }
+});
+
+/** Looks at a board's two drawn pictures before they go live. Returns { ok, problems }. */
+export const boardCheck = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 120, memory: '256MiB', maxInstances: 2 }, async (req) => {
+  await mustBeAllowed(req);
+  const problem = checkCheckRequest(req.data);
+  if (problem) throw new HttpsError('invalid-argument', problem);
+  if (!(await takeBoardCall())) throw new HttpsError('resource-exhausted', 'Daily limit for menu boards reached.');
+  try {
+    return await checkBoard(new Anthropic({ apiKey: ANTHROPIC_API_KEY.value(), maxRetries: 2 }), req.data);
+  } catch (e) {
+    logger.error('boardCheck failed', e);
+    throw new HttpsError('unavailable', 'Could not check the board right now.');
+  }
+});
+
+/** Tells the manager phones a board changed by itself (with Undo in the app), or couldn't. */
+export const boardAlert = onCall({ memory: '256MiB', timeoutSeconds: 30, maxInstances: 2 }, async (req) => {
+  await mustBeAllowed(req);
+  const alert = boardAlertFor(req.data);
+  if (!alert) throw new HttpsError('invalid-argument', 'Unknown board alert.');
+  const day = boardUsageDoc(Date.now()).replace('boards-', 'boardAlerts-');
+  const db = getFirestore();
+  const ok = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(db.doc(day));
+    const count = snap.exists ? Number(snap.get('count')) || 0 : 0;
+    if (count >= 10) return false;
+    tx.set(db.doc(day), { count: count + 1 });
+    return true;
+  });
+  if (!ok) return { sent: 0 };
+  return sendToAllDevices({ ...alert, link: MENU_LINK.replace('/screens', '/screens/tv1') }, 'menu-board', 'normal', { managersOnly: true });
 });
 
 /** Sends one alert to every phone that turned alerts on, 500 at a time, and forgets phones that are gone.

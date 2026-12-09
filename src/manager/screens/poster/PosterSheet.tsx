@@ -1,12 +1,13 @@
 // Screens > + > Make a poster: a special (one dish, or anything typed) or a menu board (a Toast menu group),
 // previewed as both TVs, then saved as a normal picture pair. Plus the "Menu changed" bar that makes boards again.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { newId, restartLoop, store, useCollection, useDoc, type ScreenId, type Slot, type Transition, type WithId } from '@shared/data';
+import { newId, restartLoop, store, useCollection, useDoc, useNow, type ScreenId, type Slot, type Transition, type WithId } from '@shared/data';
 import { Field, Segmented, Sheet } from '@shared/ui';
 import { fromLocalInput, insertOrder, parseSeconds, screenName } from '../logic';
-import { deletePictureIfUnused, PictureInput } from '../parts';
-import { cleanName, inStock, pairFor, partsFor, priceText, searchMenu, type MenuGroup } from './logic';
-import { boardPair, menuPhoto, remakeBoard, savePair, specialPair, staleBoards, type Pair } from './make';
+import { PictureInput } from '../parts';
+import { autoLayout, boardItems, cleanName, pairFor, partsFor, priceText, searchMenu, type MenuGroup } from './logic';
+import { boardPair, menuPhoto, savePair, specialPair, type Pair } from './make';
+import { boardStatus, findBoards, undoable, undoBoard, updateBoard, type Board } from './boards';
 import { loadImage, type Img } from './render';
 import './poster.css';
 
@@ -19,7 +20,7 @@ const KINDS: { value: Kind; label: string }[] = [
 
 export function PosterSheet({ tv, sorted, after, onClose, onBack }: { tv: ScreenId; sorted: S[]; after: number; onClose: () => void; onBack: () => void }) {
   const menu = useDoc('toastMenu', 'current');
-  const groups = useMemo(() => (menu?.groups ?? []).filter((g) => inStock(g).length > 0), [menu]);
+  const groups = useMemo(() => (menu?.groups ?? []).filter((g) => boardItems(g).length > 0), [menu]);
   const pair = pairFor(tv);
   const [kind, setKind] = useState<Kind>('special');
 
@@ -48,7 +49,9 @@ export function PosterSheet({ tv, sorted, after, onClose, onBack }: { tv: Screen
   const rightBox = useRef<HTMLDivElement>(null);
 
   const group = groups.find((g) => g.id === groupId) ?? null;
-  const parts = group ? partsFor(inStock(group).length) : 1;
+  const parts = group ? partsFor(boardItems(group).length) : 1;
+  const layout = useMemo(() => (group ? autoLayout(group, parts) : null), [group, parts]);
+  const [boardId] = useState(newId);
   const hits = useMemo(() => (q.trim() ? searchMenu(menu, q, 8) : []), [menu, q]);
 
   const pickDish = (id: string) => {
@@ -96,7 +99,7 @@ export function PosterSheet({ tv, sorted, after, onClose, onBack }: { tv: Screen
     let live = true;
     const t = setTimeout(async () => {
       try {
-        const p = kind === 'special' ? await specialPair(special) : await boardPair(group!, { title: title.trim(), note: note.trim(), part: 0, parts });
+        const p = kind === 'special' ? await specialPair(special) : await boardPair(group!, { title: title.trim(), note: note.trim(), part: 0, layout: layout!, boardId });
         if (live) setPreview(p);
       } catch {
         if (live) setPreview(null);
@@ -131,7 +134,7 @@ export function PosterSheet({ tv, sorted, after, onClose, onBack }: { tv: Screen
       const made: S[] = [];
       const count = kind === 'special' ? 1 : parts;
       for (let part = 0; part < count; part++) {
-        const p = kind === 'special' ? await specialPair(special) : await boardPair(group!, { title: title.trim(), note: note.trim(), part, parts });
+        const p = kind === 'special' ? await specialPair(special) : await boardPair(group!, { title: title.trim(), note: note.trim(), part, layout: layout!, boardId });
         const ids = await savePair(p, kind === 'special' ? special.name : title.trim() + (count > 1 ? ` ${part + 1}` : ''));
         const list = [...sorted, ...made].sort((a, b) => a.order - b.order);
         const at = made.length ? list.findIndex((s) => s.id === made[made.length - 1].id) : after;
@@ -207,7 +210,7 @@ export function PosterSheet({ tv, sorted, after, onClose, onBack }: { tv: Screen
               <select className="t-input" value={groupId} onChange={(e) => pickGroup(groups.find((g) => g.id === e.target.value) ?? null)} data-testid="poster-group">
                 <option value="">Choose…</option>
                 {groups.map((g) => (
-                  <option key={g.id} value={g.id}>{`${cleanName(g.name)} (${inStock(g).length})`}</option>
+                  <option key={g.id} value={g.id}>{`${cleanName(g.name)} (${boardItems(g).length})`}</option>
                 ))}
               </select>
             </Field>
@@ -221,7 +224,7 @@ export function PosterSheet({ tv, sorted, after, onClose, onBack }: { tv: Screen
                 <input className="t-input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={80} placeholder="Every biryani comes with raita and salan" />
               </Field>
               <p className="sc-hint" data-testid="poster-board-line">
-                {inStock(group).length} dishes in stock, split across {screenName(pair.left)} and {screenName(pair.right)}. Sold-out dishes are left out.
+                {boardItems(group).length} dishes, split across {screenName(pair.left)} and {screenName(pair.right)}. Sold-out dishes show greyed out. When Toast changes, the board updates by itself.
                 {parts > 1 ? ` That's too many for one picture, so it makes ${parts} pictures in a row.` : ''}
               </p>
             </>
@@ -260,35 +263,54 @@ export function PosterSheet({ tv, sorted, after, onClose, onBack }: { tv: Screen
   );
 }
 
-/** "Menu changed: update N pictures", shown on a menu TV page when a board no longer matches the Toast menu. */
+/** On a menu TV page: boards that changed by themselves (with Undo), and boards that couldn't update by themselves
+ *  or haven't yet (with Update). */
 export function MenuChangedBar() {
   const menu = useDoc('toastMenu', 'current');
   const slots = useCollection('slots');
   const pictures = useCollection('pictures');
-  const stale = useMemo(() => (slots && pictures ? staleBoards(slots, pictures, menu) : []), [slots, pictures, menu]);
-  const [busy, setBusy] = useState(false);
+  const now = useNow(60_000);
+  const boards = useMemo(() => (slots && pictures ? findBoards(slots, pictures, menu) : []), [slots, pictures, menu]);
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
-  if (!stale.length || !slots || !pictures) return null;
-  const update = async () => {
+  if (!slots || !pictures) return null;
+  // Waiting for the kitchen tablet: only after 2 hours is a board that hasn't updated worth a tap.
+  const late = typeof menu?.changedAt === 'number' && now - menu.changedAt > 2 * 60 * 60_000;
+  const stuck = boards.filter((b) => {
+    const s = boardStatus(b);
+    return s === 'failed' || ((s === 'redraw' || s === 'relayout') && late);
+  });
+  const undo = boards.filter((b) => boardStatus(b) !== 'failed' && undoable(b, now));
+  if (!stuck.length && !undo.length) return null;
+  const act = async (b: Board, fn: () => Promise<unknown>) => {
     if (busy) return;
-    setBusy(true);
+    setBusy(b.id);
     setError('');
     try {
-      const old: string[] = [];
-      for (const b of stale) old.push(...(await remakeBoard(b, pictures)));
-      await restartLoop(null);
-      const after = (await Promise.all(slots.map((s) => store.getDoc('slots', s.id)))).filter((s): s is S => !!s);
-      for (const id of old) await deletePictureIfUnused(id, after);
+      await fn();
     } catch {
-      setError('Could not update. Check the internet and try again.');
+      setError('Could not save. Check the internet and try again.');
     }
-    setBusy(false);
+    setBusy(null);
   };
+  const name = (b: Board) => b.info.title || b.group?.name || 'Menu board';
   return (
-    <div className="po-changed" role="status" data-testid="menu-changed">
-      <span>Menu changed on Toast: {stale.length === 1 ? '1 menu board is' : `${stale.length} menu boards are`} out of date.</span>
-      <button className="t-btn accent" onClick={update} disabled={busy}>{busy ? 'Updating…' : 'Update'}</button>
+    <>
+      {undo.map((b) => (
+        <div key={'u' + b.id} className="po-changed po-undo" role="status" data-testid="board-undo">
+          <span>{name(b)} menu board was updated by itself (new or removed dishes on Toast).</span>
+          <button className="t-btn" onClick={() => act(b, () => undoBoard(b, pictures))} disabled={!!busy}>{busy === b.id ? 'Undoing…' : 'Undo'}</button>
+        </div>
+      ))}
+      {stuck.map((b) => (
+        <div key={'s' + b.id} className="po-changed" role="status" data-testid="menu-changed">
+          <span>
+            {boardStatus(b) === 'failed' ? `${name(b)}: the menu changed on Toast, but the new board didn't look right, so the old one stays.` : `${name(b)}: the menu changed on Toast and the board isn't updated yet.`}
+          </span>
+          <button className="t-btn accent" onClick={() => act(b, () => updateBoard(b, slots, { manual: true }))} disabled={!!busy}>{busy === b.id ? 'Updating…' : 'Update'}</button>
+        </div>
+      ))}
       {error && <p className="sc-error" role="alert">{error}</p>}
-    </div>
+    </>
   );
 }

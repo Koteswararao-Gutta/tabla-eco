@@ -1,5 +1,5 @@
 // Poster maker: the plain rules behind a menu board or a special poster (no drawing here, so it can be tested).
-import type { ToastMenu } from '@shared/data';
+import type { BoardLayout, ToastMenu } from '@shared/data';
 
 export type MenuGroup = NonNullable<ToastMenu['groups']>[number];
 export type MenuItem = MenuGroup['items'][number] & { image?: string | null };
@@ -11,6 +11,8 @@ export interface BoardRow {
   price: string;
   /** true: red non-veg mark, false: green veg mark, null: no mark (drinks, a group with no meat at all). */
   nonVeg: boolean | null;
+  /** Sold out right now: shown greyed in its place, so the board doesn't move around. */
+  soldOut: boolean;
 }
 
 /** One TV of a board. */
@@ -67,22 +69,61 @@ export function splitEven<T>(items: T[], n: number): T[][] {
   return out;
 }
 
-/** The two TVs of part `part` (0-based) of a board of `group`, made of `parts` parts in all. */
-export function boardSides(group: MenuGroup, part: number, parts: number): { left: BoardSide; right: BoardSide } {
-  const items = inStock(group);
-  const piece = splitEven(items, Math.max(1, parts))[Math.min(part, Math.max(1, parts) - 1)] ?? [];
-  const [l, r] = splitEven(piece, 2);
+/** Every dish a board lists: with a name, sold out or not (sold-out dishes stay in their place, greyed). */
+export function boardItems(group: MenuGroup): MenuItem[] {
+  return (Array.isArray(group.items) ? group.items : []).filter((i) => !!i && typeof i.id === 'string' && typeof i.name === 'string' && i.name.trim() !== '');
+}
+
+/** A plain layout made by the app (no AI): Toast's order, split evenly into `parts` pairs and then left / right,
+ *  the first two dishes with a photo on each TV (in stock first). */
+export function autoLayout(group: MenuGroup, parts = partsFor(boardItems(group).length)): BoardLayout {
+  const items = boardItems(group);
+  const photos = (list: MenuItem[]) =>
+    [...list.filter((i) => i.image && !i.soldOut), ...list.filter((i) => i.image && i.soldOut)].slice(0, 2).map((i) => i.id);
+  return {
+    parts: splitEven(items, Math.max(1, parts)).map((piece) => {
+      const [l, r] = splitEven(piece, 2);
+      return { left: l.map((i) => i.id), right: r.map((i) => i.id), photosLeft: photos(l), photosRight: photos(r) };
+    }),
+    names: Object.fromEntries(items.map((i) => [i.id, cleanName(i.name)])),
+  };
+}
+
+/** The two TVs of part `part` (0-based) of a board of `group` laid out as `layout`. Dishes no longer on the menu
+ *  are left out; photos of dishes that lost theirs too. */
+export function boardSides(group: MenuGroup, layout: BoardLayout, part: number): { left: BoardSide; right: BoardSide } {
+  const items = boardItems(group);
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const p = layout.parts[Math.min(part, layout.parts.length - 1)] ?? { left: [], right: [], photosLeft: [], photosRight: [] };
   const anyMeat = items.some((i) => isNonVeg(i.name, group.name));
   const marks = anyMeat && !NO_MARKS.test(group.name);
-  const row = (i: MenuItem): BoardRow => ({ id: i.id, name: cleanName(i.name), price: priceText(i.price), nonVeg: marks ? isNonVeg(i.name, group.name) : null });
-  const side = (list: MenuItem[]): BoardSide => ({ rows: list.map(row), photoIds: list.filter((i) => !!i.image).slice(0, 2).map((i) => i.id) });
-  return { left: side(l), right: side(r) };
+  const row = (i: MenuItem): BoardRow => ({
+    id: i.id,
+    name: layout.names?.[i.id] || cleanName(i.name),
+    price: priceText(i.price),
+    nonVeg: marks ? isNonVeg(i.name, group.name) : null,
+    soldOut: i.soldOut === true,
+  });
+  const side = (ids: string[], photoIds: string[]): BoardSide => ({
+    rows: ids.flatMap((id) => (byId.has(id) ? [row(byId.get(id)!)] : [])),
+    photoIds: photoIds.filter((id) => !!byId.get(id)?.image).slice(0, 2),
+  });
+  return { left: side(p.left, p.photosLeft ?? []), right: side(p.right, p.photosRight ?? []) };
 }
 
 /** What a board shows, as one string: when it differs from the one saved on the picture, the board is out of date. */
 export function menuKey(group: MenuGroup): string {
-  return inStock(group)
-    .map((i) => `${i.id}|${i.name}|${i.price ?? ''}|${i.image ? 1 : 0}`)
+  return boardItems(group)
+    .map((i) => `${i.id}|${i.name}|${i.price ?? ''}|${i.soldOut ? 0 : 1}|${i.image ? 1 : 0}`)
+    .join('\n');
+}
+
+/** Which dishes a board holds, by id and name: when it differs, dishes were added, removed or renamed, and the
+ *  board is laid out again. Prices, stock and photos don't count. */
+export function structureKey(group: MenuGroup): string {
+  return boardItems(group)
+    .map((i) => `${i.id}|${i.name.trim()}`)
+    .sort()
     .join('\n');
 }
 
