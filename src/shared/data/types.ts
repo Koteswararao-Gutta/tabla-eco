@@ -315,6 +315,22 @@ export interface CateringPrices {
   updatedAt: number;
 }
 
+/**
+ * How much of each automatic extra goes with a dish (singleton `cateringExtras`), edited in the manager app
+ * under ☰ More > Automatic extras. All amounts in ounces. Missing: the built-in amounts (extras.ts).
+ */
+export interface CateringExtras {
+  /** Raita and salan with biryani, oz of each: for a half tray and for a full tray. */
+  biryani: { half: number; full: number };
+  /** Mint and tamarind chutney, oz of each for every 2 samosas. */
+  samosa: number;
+  /** Chilli dip, oz for every 4 beetroot tikkis or croquettes. */
+  tikki: number;
+  /** Mint chutney with dry items (65s, kebabs): oz for a quarter, a half and a full tray. */
+  dry: { quarter: number; half: number; full: number };
+  updatedAt: number;
+}
+
 /** Which device saved an edit: the kitchen tablet or the manager phone app. */
 export type EditedBy = 'kitchen' | 'manager';
 
@@ -440,6 +456,7 @@ export interface Singletons {
   loop: LoopAnchor;
   seeded: { at: number };
   cateringPrices: CateringPrices;
+  cateringExtras: CateringExtras;
 }
 export type SingletonId = keyof Singletons;
 

@@ -1,10 +1,10 @@
 // The order form's items: one row per dish, with quantity, unit and an optional note.
 // Typing a dish shows matching dishes from the Toast menu; a dish that isn't on the menu is saved as typed.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { deviceValue, setDeviceValue } from '@shared/data';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { deviceValue, setDeviceValue, useSingleton } from '@shared/data';
 import { norm, searchDishes, UNITS, type Dish } from './lines';
 import { blankLine, parseQty, type LineDraft } from './orders';
-import { missingExtras, withExtras } from './extras';
+import { extraAmounts, missingExtras, rulesFor, withExtras } from './extras';
 
 /** Remembered on this device: the unit picked last, for the next new row. */
 const UNIT_KEY = 'cateringUnit';
@@ -24,15 +24,19 @@ export function ItemsEditor({ lines, dishes, onChange, invalid }: Props) {
   const [hi, setHi] = useState(0);
   // Auto extras (raita with biryani, ...) taken off by hand, so they aren't added back. An order opened
   // without an extra it would get (taken off before, or saved before extras existed) counts as taken off.
+  // How much of each extra: the manager's amounts (☰ More > Automatic extras), or the starting ones.
+  const savedExtras = useSingleton('cateringExtras');
+  const rules = useMemo(() => rulesFor(extraAmounts(savedExtras)), [savedExtras]);
   const off = useRef<Set<string> | null>(null);
-  if (!off.current) off.current = new Set(missingExtras(lines));
+  if (!off.current) off.current = new Set(missingExtras(lines, rules));
   /** Every change goes out with the extras brought up to date. */
-  const commit = (next: LineDraft[]) => onChange(withExtras(next, off.current!));
-  // Rows filled from outside (a scan or a paste) get their extras too.
+  const commit = (next: LineDraft[]) => onChange(withExtras(next, off.current!, rules));
+  // Rows filled from outside (a scan or a paste) get their extras too, and the amounts follow the saved
+  // ones once they load.
   useEffect(() => {
-    const next = withExtras(lines, off.current!);
+    const next = withExtras(lines, off.current!, rules);
     if (JSON.stringify(next) !== JSON.stringify(lines)) onChange(next);
-  }, [lines, onChange]);
+  }, [lines, onChange, rules]);
 
   const focus = (i: number, field: 'dish' | 'qty') =>
     requestAnimationFrame(() => rows.current.get(i)?.querySelector<HTMLElement>(`[data-field="${field}"]`)?.focus());

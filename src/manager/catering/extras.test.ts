@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { container, extrasFor, missingExtras, ruleFor, withExtras } from './extras';
+import { container, extraAmounts, extrasFor, missingExtras, ruleFor, rulesFor, STARTING_EXTRAS, withExtras } from './extras';
 import { lineText } from './lines';
 import { linesFromForm, type LineDraft } from './orders';
 
@@ -48,6 +48,12 @@ describe('which dishes get extras', () => {
     // The menu's beetroot tikki has cheese in its name; its chaat comes with its own chutneys.
     expect(ruleFor('8. Beetroot Mozzarella Cheese Tikki (3 pc)')?.extras).toEqual(['Chilli Dip']);
     expect(ruleFor('22. Beetroot Mozzarella Cheese Tikki Chaat')).toBeNull();
+  });
+  it('"Biryani Rice" (the plain rice side) gets no raita or salan (owner, 2026-12-11)', () => {
+    expect(ruleFor('172. Biryani Rice')).toBeNull();
+    expect(ruleFor('Biryani Rice')).toBeNull();
+    expect(ruleFor('Vijayawada Biryani Rice')).toBeNull();
+    expect(ruleFor('Chicken Dum Biryani')?.extras).toEqual(['Raita', 'Salan']);
   });
   it('an "Extra Raita" ordered from the menu counts as the raita', () => {
     expect(amounts([
@@ -168,5 +174,48 @@ describe('review fixes', () => {
   it('knows the briyani spelling', () => {
     expect(ruleFor('Veg Briyani')?.extras).toEqual(['Raita', 'Salan']);
     expect(ruleFor('Chicken Biryan')?.extras).toEqual(['Raita', 'Salan']);
+  });
+});
+
+describe("the manager's amounts (☰ More > Automatic extras)", () => {
+  const withAmounts = (saved: Parameters<typeof extraAmounts>[0], lines: { name: string; qty: number | null; unit: string }[]) =>
+    Object.fromEntries(extrasFor(lines, true, rulesFor(extraAmounts(saved))).map((e) => [e.key, `${e.qty} ${e.unit}`]));
+
+  it('nothing saved: the starting amounts', () => {
+    expect(extraAmounts(null)).toEqual(STARTING_EXTRAS);
+    expect(extraAmounts(undefined)).toEqual(STARTING_EXTRAS);
+  });
+  it('bad or missing numbers fall back to the starting ones', () => {
+    const a = extraAmounts({ biryani: { half: -1, full: 32 }, samosa: Number.NaN, dry: { quarter: 8, half: 99999, full: 38 } } as never);
+    expect(a.biryani).toEqual({ half: 24, full: 32 });
+    expect(a.samosa).toBe(2);
+    expect(a.tikki).toBe(2);
+    expect(a.dry).toEqual({ quarter: 8, half: 24, full: 38 });
+  });
+  it('biryani: the half-tray and full-tray amounts are used', () => {
+    const saved = { ...STARTING_EXTRAS, biryani: { half: 16, full: 38 }, updatedAt: 1 };
+    expect(withAmounts(saved, [{ name: 'Goat Fry Biryani', qty: 1, unit: 'Half tray' }])).toEqual({ Raita: '16 Oz', Salan: '16 Oz' });
+    expect(withAmounts(saved, [{ name: 'Goat Fry Biryani', qty: 1, unit: 'Full tray' }])).toEqual({ Raita: '38 Oz', Salan: '38 Oz' });
+    // 1-1/2 full trays: one full tray plus one half tray (38 + 16 = 54 oz, more than a quarter tray).
+    expect(withAmounts(saved, [{ name: 'Goat Fry Biryani', qty: 1.5, unit: 'Full tray' }])).toEqual({ Raita: '0.5 Full tray', Salan: '0.5 Full tray' });
+    // A quarter tray is half of the half-tray amount.
+    expect(withAmounts(saved, [{ name: 'Goat Fry Biryani', qty: 0.25, unit: 'Full tray' }])).toEqual({ Raita: '8 Oz', Salan: '8 Oz' });
+  });
+  it('the starting amounts give the same extras as before', () => {
+    expect(withAmounts(null, [{ name: 'Chicken Dum Biryani', qty: 1, unit: 'Half tray' }])).toEqual({ Raita: '24 Oz', Salan: '24 Oz' });
+    expect(withAmounts(null, [{ name: 'Chicken Dum Biryani', qty: 1, unit: 'Full tray' }])).toEqual({ Raita: '0.25 Full tray', Salan: '0.25 Full tray' });
+    expect(withAmounts(null, [{ name: 'Chicken Dum Biryani', qty: 0.75, unit: 'Full tray' }])).toEqual({ Raita: '38 Oz', Salan: '38 Oz' });
+  });
+  it('samosa, tikki and dry-item amounts', () => {
+    const saved = { biryani: { half: 24, full: 48 }, samosa: 4, tikki: 4, dry: { quarter: 8, half: 16, full: 24 }, updatedAt: 1 };
+    expect(withAmounts(saved, [{ name: 'Veg Samosa', qty: 10, unit: 'Pieces' }])).toEqual({ 'Mint Chutney': '24 Oz', 'Tamarind Chutney': '24 Oz' });
+    expect(withAmounts(saved, [{ name: 'Beetroot Tikki', qty: 8, unit: 'Pieces' }])).toEqual({ 'Chilli Dip': '8 Oz' });
+    expect(withAmounts(saved, [{ name: 'Chicken 65', qty: 1, unit: 'Half tray' }])).toEqual({ 'Mint Chutney': '16 Oz' });
+    expect(withAmounts(saved, [{ name: 'Chicken 65', qty: 1, unit: 'Full tray' }])).toEqual({ 'Mint Chutney': '24 Oz' });
+  });
+  it('withExtras follows the rules it is given', () => {
+    const rules = rulesFor({ ...STARTING_EXTRAS, biryani: { half: 16, full: 38 } });
+    const rows = withExtras([{ dishId: 'x', name: 'Egg Biryani', qty: '1', unit: 'Half tray', note: '' }], new Set(), rules);
+    expect(rows.filter((r) => r.extra).map((r) => `${r.name} ${r.qty} ${r.unit}`)).toEqual(['Raita 16 Oz', 'Salan 16 Oz']);
   });
 });
