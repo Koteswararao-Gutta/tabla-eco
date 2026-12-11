@@ -1,9 +1,10 @@
-// Manager > More (☰): manager-only tools: Analytics, Export, Catering prices and Devices. Only the manager app has this tab;
+// Manager > More (☰): manager-only tools: Analytics, Export, Catering prices, Automatic extras and Devices. Only the manager app has this tab;
 // the front app (#/front) has no ☰.
 import { Link, Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '@shared/ui';
 import Analytics from './Analytics';
 import Prices from './Prices';
+import Extras from './Extras';
 import Export from './Export';
 import Devices from './Devices';
 import './more.css';
@@ -17,6 +18,7 @@ export default function More() {
       <Route path="payments" element={<OldLink kind="day" />} />
       <Route path="statistics" element={<OldLink kind="week" />} />
       <Route path="prices" element={<Prices />} />
+      <Route path="extras" element={<Extras />} />
       <Route path="export" element={<Export />} />
       <Route path="devices" element={<Devices />} />
       <Route path="*" element={<Navigate to="/manager/more" replace />} />
@@ -47,6 +49,13 @@ function MoreHome() {
           <span>
             <h2 className="mo-h2">Catering prices</h2>
             <span className="mo-note">Tray prices used for catering estimates.</span>
+          </span>
+          <span className="mo-chev" aria-hidden="true">›</span>
+        </Link>
+        <Link className="t-card mo-link" to="extras" data-testid="extras">
+          <span>
+            <h2 className="mo-h2">Automatic extras</h2>
+            <span className="mo-note">How much raita and salan go with biryani, and chutneys with samosas, kebabs and 65s.</span>
           </span>
           <span className="mo-chev" aria-hidden="true">›</span>
         </Link>

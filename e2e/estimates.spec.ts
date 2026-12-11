@@ -219,3 +219,39 @@ test('a long item note grows to show all of it; a short-hand biryani still bring
   expect(scroll).toBeLessThanOrEqual(client + 1);
   expect(client).toBeGreaterThan(60);
 });
+
+test('automatic extras: the manager changes the raita and salan amounts and new orders use them', async ({ context }) => {
+  const page = await openScreen(context, '/manager/more');
+  await page.getByTestId('extras').click();
+  await expect(page.getByTestId('extra-biryani.half')).toHaveValue('24');
+  await expect(page.getByTestId('extra-biryani.full')).toHaveValue('48');
+  await expect(page.getByTestId('save-extras')).toBeDisabled();
+  await page.getByTestId('extra-biryani.half').fill('16');
+  await expect(page.getByText('Started at 24 oz')).toBeVisible();
+  // A typo is caught before it is saved.
+  await page.getByTestId('extra-biryani.full').fill('abc');
+  await expect(page.getByTestId('save-extras')).toBeDisabled();
+  await page.getByTestId('extra-biryani.full').fill('38');
+  await page.getByTestId('save-extras').click();
+  await expect(page.getByTestId('save-extras')).toHaveText('✓ Saved');
+  await page.screenshot({ path: `${SHOTS}/automatic-extras.png`, fullPage: true });
+  expect(await readCollection(page, 'singletons')).toEqual(
+    expect.arrayContaining([expect.objectContaining({ biryani: { half: 16, full: 38 }, samosa: 2 })]),
+  );
+
+  // Front staff's new estimate uses the saved amounts.
+  const front = await openScreen(context, '/front/catering');
+  await front.getByTestId('estimates-filter').click();
+  await front.getByRole('button', { name: '+ Estimate' }).click();
+  await addItem(front, 1, 'Veg Dum Biryani', '1', 'Half tray');
+  const sheet = front.getByRole('dialog');
+  await expect(sheet.getByLabel('Extra Raita quantity')).toHaveValue('16');
+  await expect(sheet.getByLabel('Extra Salan quantity')).toHaveValue('16');
+  await sheet.getByLabel('Item 1 unit').selectOption('Full tray');
+  await expect(sheet.getByLabel('Extra Raita quantity')).toHaveValue('38');
+
+  // Back to the starting amounts.
+  await page.getByTestId('starting-extras').click();
+  await expect(page.getByTestId('extra-biryani.half')).toHaveValue('24');
+  await expect(page.getByTestId('starting-extras')).toHaveCount(0);
+});

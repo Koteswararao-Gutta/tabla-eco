@@ -136,7 +136,7 @@ service cloud.firestore {
     match /usage/{id}       { allow read, write: if false; }
     match /singletons/{id} {
       allow read: if allowed();
-      allow write: if allowed() && id in ['seeded', 'loop', 'music', 'settings', 'staffConfig', 'cateringPrices'];
+      allow write: if allowed() && id in ['seeded', 'loop', 'music', 'settings', 'staffConfig', 'cateringPrices', 'cateringExtras'];
     }
     match /pictureData/{id} {
       allow read: if allowed();
