@@ -427,6 +427,7 @@ function AlertsCard() {
   const [busy, setBusy] = useState(false);
   // The "alerts are on" line shows only right after turning them on here, not every time the app opens.
   const [justOn, setJustOn] = useState(false);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
     store.alertState().then((s) => live && setState(s), () => live && setState('unsupported'));
@@ -454,7 +455,12 @@ function AlertsCard() {
             disabled={busy}
             onClick={async () => {
               setBusy(true);
-              const next = await store.turnOnAlerts().catch((): AlertState => 'off');
+              setFailed(false);
+              const next = await store.turnOnAlerts().catch((e): AlertState => {
+                console.warn('turn on alerts', e);
+                setFailed(true);
+                return 'off';
+              });
               setJustOn(next === 'on');
               setState(next);
               setBusy(false);
@@ -462,6 +468,7 @@ function AlertsCard() {
           >
             Turn on alerts
           </button>
+          {failed && <p className="c-err" role="alert">Alerts could not be turned on just now. Check the internet and try again.</p>}
         </>
       )}
       {state === 'needs-home-screen' && (
