@@ -323,8 +323,12 @@ export interface CateringExtras {
   /** Raita with every biryani (and the same amount of salan with a dum biryani), oz for a 1/4, 1/2, 3/4 and
    *  full tray. Saved before 2026-12-12 as { half, full } only: the missing ones use the built-in amounts. */
   biryani: { quarter: number; half: number; threeQuarter: number; full: number };
-  /** Mint and tamarind chutney, oz of each for every 2 samosas. */
+  /** Mint and tamarind chutney, oz of each for every 2 (Punjabi) samosas. */
   samosa: number;
+  /** The same, oz of each for every 4 mini samosas. Missing before 2026-12-12. */
+  miniSamosa: number;
+  /** The same, oz of each for every 6 onion samosas. Missing before 2026-12-12. */
+  onionSamosa: number;
   /** Chilli dip, oz for every 4 beetroot tikkis or croquettes. */
   tikki: number;
   /** Mint chutney with dry items (65s, kebabs): oz for a quarter, a half and a full tray. */

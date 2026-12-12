@@ -31,12 +31,15 @@ export type TrayAmounts = CateringExtras['biryani'];
 /** The amounts the manager can change (everything in CateringExtras but updatedAt). */
 export type ExtraAmounts = Omit<CateringExtras, 'updatedAt'>;
 
-/** The owner's amounts. Biryani (Dec 12, 2026): raita 16 / 24 / 38 oz for a 1/4, 1/2 and 3/4 tray and a
- *  quarter tray (48 oz) for a full tray; a dum biryani also gets the same amount of salan. Nov 21, 2026: samosas 2 oz of each chutney per 2;
- *  tikkis 2 oz chilli dip per 4; dry items 16 / 24 / 38 oz. */
+/** The owner's amounts. Dec 12, 2026: biryani raita 16 / 24 / 38 oz for a 1/4, 1/2 and 3/4 tray and a
+ *  quarter tray (48 oz) for a full tray, and a dum biryani also gets the same amount of salan; samosas 2 oz
+ *  of each chutney per 2 Punjabi, per 4 mini and per 6 onion samosas. Nov 21, 2026: tikkis 2 oz chilli dip
+ *  per 4; dry items 16 / 24 / 38 oz. */
 export const STARTING_EXTRAS: ExtraAmounts = {
   biryani: { quarter: 16, half: 24, threeQuarter: 38, full: 48 },
   samosa: 2,
+  miniSamosa: 2,
+  onionSamosa: 2,
   tikki: 2,
   dry: { quarter: 16, half: 24, full: 38 },
 };
@@ -59,6 +62,8 @@ export function extraAmounts(saved: Partial<CateringExtras> | null | undefined):
   return {
     biryani: trays(saved.biryani, s.biryani),
     samosa: oz(saved.samosa, s.samosa),
+    miniSamosa: oz(saved.miniSamosa, s.miniSamosa),
+    onionSamosa: oz(saved.onionSamosa, s.onionSamosa),
     tikki: oz(saved.tikki, s.tikki),
     dry: { quarter: oz(saved.dry?.quarter, s.dry.quarter), half: oz(saved.dry?.half, s.dry.half), full: oz(saved.dry?.full, s.dry.full) },
   };
@@ -80,7 +85,10 @@ export function rulesFor(a: ExtraAmounts): ExtraRule[] {
     // "Vijayawada Chicken" is the Vijayawada boneless chicken biryani (owner, 2026-11-28), often written
     // without the word biryani ("Vij spl chicken"). Other Vijayawada dishes (a curry or fry) are left out.
     { dishes: ['vij'], except: ['curry', 'fry', 'masala', 'gravy', '65', 'rice'], extras: ['Raita'], trayTable: table(a.biryani) },
-    // Samosas: the amount is for every 2.
+    // Samosas (owner, 2026-12-12): the amount is for every 4 mini samosas, every 6 onion samosas, and every
+    // 2 of any other (Punjabi) samosa.
+    { dishes: ['mini samosa'], except: ['chaat'], extras: ['Mint Chutney', 'Tamarind Chutney'], ozPerPiece: a.miniSamosa / 4 },
+    { dishes: ['onion samosa'], except: ['chaat'], extras: ['Mint Chutney', 'Tamarind Chutney'], ozPerPiece: a.onionSamosa / 6 },
     { dishes: ['samosa'], except: ['chaat'], extras: ['Mint Chutney', 'Tamarind Chutney'], ozPerPiece: a.samosa / 2 },
     // Tikkis and croquettes: the amount is for every 4. The menu's "Beetroot Mozzarella Cheese Tikki"
     // included; the chaat has its own.
