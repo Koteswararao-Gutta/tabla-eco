@@ -562,17 +562,19 @@ export class FirebaseStore implements DataStore {
     if (!vapidKey) return 'unsupported';
     if (!pushSupported()) return isIphoneBrowser() ? 'needs-home-screen' : 'unsupported';
     if (Notification.permission === 'denied') return 'blocked';
-    if (Notification.permission !== 'granted' || !flag()) return 'off';
-    // The phone's alert address can change or expire: save it again. If that fails while online, alerts aren't
-    // really working, so offer "Turn on alerts" again. Offline we can't check: trust the last good state.
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'on';
+    if (Notification.permission !== 'granted') return 'off';
+    // Alerts are allowed on this phone (by "Turn on alerts" here, or in the phone's own settings): save this
+    // phone's alert address, which can change or expire. Offline we can't: trust the last good state.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false && flag()) return 'on';
     try {
-      await withTimeout(this.registerPush(), 15_000);
+      await withTimeout(this.registerPush(), 30_000);
+      flag(true);
       return 'on';
     } catch (e) {
+      // A slow start or a passing network problem must not switch alerts off: the address saved last time
+      // still works, so keep saying "on" and try again next time. Only after a week of failures offer the button.
       console.warn('alerts refresh', e);
-      flag(false);
-      return 'off';
+      return flag() && Date.now() - lastAlertsOk() < 7 * 24 * 3600_000 ? 'on' : 'off';
     }
   }
 
@@ -714,9 +716,18 @@ const ALERTS_FLAG = 'tabla-alerts';
 function flag(on?: boolean): boolean {
   try {
     if (on !== undefined) localStorage.setItem(ALERTS_FLAG, on ? '1' : '0');
+    if (on) localStorage.setItem(ALERTS_FLAG + '-ok', String(Date.now()));
     return localStorage.getItem(ALERTS_FLAG) === '1';
   } catch {
     return false;
+  }
+}
+/** When this phone last saved its alert address (device clock is fine: only compared with itself). */
+function lastAlertsOk(): number {
+  try {
+    return Number(localStorage.getItem(ALERTS_FLAG + '-ok')) || 0;
+  } catch {
+    return 0;
   }
 }
 
