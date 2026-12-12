@@ -1,4 +1,4 @@
-// More > Automatic extras: how much raita and salan goes with biryani, chutneys with samosas, chilli dip with
+// More > Automatic extras: how much raita goes with biryani (and salan with dum biryani), chutneys with samosas, chilli dip with
 // tikkis and mint chutney with dry items. New orders and estimates add the extras with these amounts; saved
 // orders keep what they have until a dish in them changes. Which dishes get extras is fixed in the code.
 import { useEffect, useState } from 'react';
@@ -14,10 +14,12 @@ type Box = { key: string; label: string; get: (a: ExtraAmounts) => number };
 
 const GROUPS: { title: string; note: string; boxes: Box[] }[] = [
   {
-    title: 'Biryani: Raita and Salan',
-    note: 'Ounces of each. 48 oz is a quarter tray.',
+    title: 'Biryani: Raita (and Salan with dum)',
+    note: 'Ounces. Every biryani gets raita; a dum biryani also gets the same amount of salan. 48 oz is a quarter tray.',
     boxes: [
+      { key: 'biryani.quarter', label: 'Quarter tray of biryani', get: (a) => a.biryani.quarter },
       { key: 'biryani.half', label: 'Half tray of biryani', get: (a) => a.biryani.half },
+      { key: 'biryani.threeQuarter', label: '3/4 tray of biryani', get: (a) => a.biryani.threeQuarter },
       { key: 'biryani.full', label: 'Full tray of biryani', get: (a) => a.biryani.full },
     ],
   },
@@ -90,7 +92,7 @@ export default function Extras() {
     setState('saving');
     const v = (k: string) => num(draft[k]);
     const value: CateringExtras = {
-      biryani: { half: v('biryani.half'), full: v('biryani.full') },
+      biryani: { quarter: v('biryani.quarter'), half: v('biryani.half'), threeQuarter: v('biryani.threeQuarter'), full: v('biryani.full') },
       samosa: v('samosa'),
       tikki: v('tikki'),
       dry: { quarter: v('dry.quarter'), half: v('dry.half'), full: v('dry.full') },

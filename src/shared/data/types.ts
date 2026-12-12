@@ -320,8 +320,9 @@ export interface CateringPrices {
  * under ☰ More > Automatic extras. All amounts in ounces. Missing: the built-in amounts (extras.ts).
  */
 export interface CateringExtras {
-  /** Raita and salan with biryani, oz of each: for a half tray and for a full tray. */
-  biryani: { half: number; full: number };
+  /** Raita with every biryani (and the same amount of salan with a dum biryani), oz for a 1/4, 1/2, 3/4 and
+   *  full tray. Saved before 2026-12-12 as { half, full } only: the missing ones use the built-in amounts. */
+  biryani: { quarter: number; half: number; threeQuarter: number; full: number };
   /** Mint and tamarind chutney, oz of each for every 2 samosas. */
   samosa: number;
   /** Chilli dip, oz for every 4 beetroot tikkis or croquettes. */

@@ -201,7 +201,7 @@ test('new estimate: scan paper and paste message fill it, priced from the list; 
   expect(orders.some((o) => o.customerName === 'Ravi Kumar')).toBe(true);
 });
 
-test('a long item note grows to show all of it; a short-hand biryani still brings raita and salan', async ({ context }) => {
+test('a long item note grows to show all of it; a short-hand biryani still brings raita', async ({ context }) => {
   const page = await openScreen(context, '/manager/catering');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTestId('estimates-filter').click();
@@ -209,7 +209,8 @@ test('a long item note grows to show all of it; a short-hand biryani still bring
   const sheet = page.getByRole('dialog', { name: 'New estimate' });
   await sheet.getByLabel('Item 1 dish').fill('Vij spl chk biry');
   await sheet.getByLabel('Item 1 quantity').fill('1');
-  await expect(sheet.getByTestId('extra-row')).toHaveCount(2);
+  // Vijayawada is not a dum biryani: raita only, no salan (owner, 2026-12-12).
+  await expect(sheet.getByTestId('extra-row')).toHaveCount(1);
   const long = 'Medium spicy, no onions on top, boiled eggs packed separately, extra fried onions on the side';
   const note = sheet.getByLabel('Item 1 note');
   await note.fill(long);
@@ -223,8 +224,11 @@ test('a long item note grows to show all of it; a short-hand biryani still bring
 test('automatic extras: the manager changes the raita and salan amounts and new orders use them', async ({ context }) => {
   const page = await openScreen(context, '/manager/more');
   await page.getByTestId('extras').click();
+  await expect(page.getByTestId('extra-biryani.quarter')).toHaveValue('16');
   await expect(page.getByTestId('extra-biryani.half')).toHaveValue('24');
+  await expect(page.getByTestId('extra-biryani.threeQuarter')).toHaveValue('38');
   await expect(page.getByTestId('extra-biryani.full')).toHaveValue('48');
+  await page.screenshot({ path: `${SHOTS}/automatic-extras-start.png`, fullPage: true });
   await expect(page.getByTestId('save-extras')).toBeDisabled();
   await page.getByTestId('extra-biryani.half').fill('16');
   await expect(page.getByText('Started at 24 oz')).toBeVisible();
@@ -236,7 +240,7 @@ test('automatic extras: the manager changes the raita and salan amounts and new 
   await expect(page.getByTestId('save-extras')).toHaveText('✓ Saved');
   await page.screenshot({ path: `${SHOTS}/automatic-extras.png`, fullPage: true });
   expect(await readCollection(page, 'singletons')).toEqual(
-    expect.arrayContaining([expect.objectContaining({ biryani: { half: 16, full: 38 }, samosa: 2 })]),
+    expect.arrayContaining([expect.objectContaining({ biryani: { quarter: 16, half: 16, threeQuarter: 38, full: 38 }, samosa: 2 })]),
   );
 
   // Front staff's new estimate uses the saved amounts.
