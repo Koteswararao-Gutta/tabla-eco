@@ -102,23 +102,22 @@ describe('how much', () => {
     ])).toEqual({ Raita: '0.75 Full tray', Salan: '0.5 Full tray' });
   });
 
-  it('samosa: 2 oz of each for every 2 Punjabi, every 4 mini, every 6 onion samosas (owner, 2026-12-12)', () => {
+  it('samosa: 2 oz of each for every 2 Punjabi or mini, every 4 onion samosas (owner, 2026-12-12)', () => {
     expect(ruleFor('Punjabi Samosa')?.ozPerPiece).toBe(1);
-    expect(ruleFor('Mini Samosas')?.ozPerPiece).toBe(0.5);
-    expect(ruleFor('Onion Samosa (6 pcs) (V)')?.ozPerPiece).toBeCloseTo(1 / 3);
-    expect(ruleFor('Mini Samosa Chaat')).toBeNull();
+    expect(ruleFor('Mini Samosas')?.ozPerPiece).toBe(1);
+    expect(ruleFor('Onion Samosa (6 pcs) (V)')?.ozPerPiece).toBe(0.5);
+    expect(ruleFor('Onion Samosa Chaat')).toBeNull();
     expect(amounts([{ name: 'Punjabi Samosa', qty: 8, unit: 'Pieces' }])).toEqual({ 'Mint Chutney': '8 Oz', 'Tamarind Chutney': '8 Oz' });
-    expect(amounts([{ name: 'Mini Samosa', qty: 16, unit: 'Pieces' }])).toEqual({ 'Mint Chutney': '8 Oz', 'Tamarind Chutney': '8 Oz' });
-    expect(amounts([{ name: 'Onion Samosa', qty: 24, unit: 'Pieces' }])).toEqual({ 'Mint Chutney': '8 Oz', 'Tamarind Chutney': '8 Oz' });
-    // 60 onion samosas = 20 oz; with 20 mini (10 oz): 30 oz, the 38 oz container.
-    expect(amounts([{ name: 'Onion Samosa', qty: 60, unit: 'Pieces' }, { name: 'Mini Samosa', qty: 20, unit: 'Pieces' }])).toEqual({ 'Mint Chutney': '38 Oz', 'Tamarind Chutney': '38 Oz' });
+    expect(amounts([{ name: 'Mini Samosa', qty: 8, unit: 'Pieces' }])).toEqual({ 'Mint Chutney': '8 Oz', 'Tamarind Chutney': '8 Oz' });
+    expect(amounts([{ name: 'Onion Samosa', qty: 16, unit: 'Pieces' }])).toEqual({ 'Mint Chutney': '8 Oz', 'Tamarind Chutney': '8 Oz' });
+    // 40 onion samosas = 20 oz; with 10 mini (10 oz): 30 oz, the 38 oz container.
+    expect(amounts([{ name: 'Onion Samosa', qty: 40, unit: 'Pieces' }, { name: 'Mini Samosa', qty: 10, unit: 'Pieces' }])).toEqual({ 'Mint Chutney': '38 Oz', 'Tamarind Chutney': '38 Oz' });
   });
-  it('samosa: the saved mini and onion amounts are used; older saved amounts without them still work', () => {
-    const rules = rulesFor(extraAmounts({ ...STARTING_EXTRAS, miniSamosa: 4, onionSamosa: 6, updatedAt: 1 }));
-    expect(ruleFor('Mini Samosa', rules)?.ozPerPiece).toBe(1);
+  it('samosa: the saved onion amount is used; older saved amounts without it still work', () => {
+    const rules = rulesFor(extraAmounts({ ...STARTING_EXTRAS, onionSamosa: 4, updatedAt: 1 }));
     expect(ruleFor('Onion Samosa', rules)?.ozPerPiece).toBe(1);
     const old = extraAmounts({ biryani: STARTING_EXTRAS.biryani, samosa: 2, tikki: 2, dry: STARTING_EXTRAS.dry, updatedAt: 1 } as never);
-    expect([old.miniSamosa, old.onionSamosa]).toEqual([2, 2]);
+    expect(old.onionSamosa).toBe(2);
   });
   it('samosa (any other kind): 2 oz of each for every 2', () => {
     expect(amounts([{ name: 'Veg Samosa', qty: 10, unit: 'Pieces' }])).toEqual({ 'Mint Chutney': '16 Oz', 'Tamarind Chutney': '16 Oz' });

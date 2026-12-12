@@ -229,7 +229,6 @@ test('automatic extras: the manager changes the raita and salan amounts and new 
   await expect(page.getByTestId('extra-biryani.threeQuarter')).toHaveValue('38');
   await expect(page.getByTestId('extra-biryani.full')).toHaveValue('48');
   await expect(page.getByTestId('extra-samosa')).toHaveValue('2');
-  await expect(page.getByTestId('extra-miniSamosa')).toHaveValue('2');
   await expect(page.getByTestId('extra-onionSamosa')).toHaveValue('2');
   await page.screenshot({ path: `${SHOTS}/automatic-extras-start.png`, fullPage: true });
   await expect(page.getByTestId('save-extras')).toBeDisabled();

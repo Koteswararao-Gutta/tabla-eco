@@ -27,9 +27,8 @@ const GROUPS: { title: string; note: string; boxes: Box[] }[] = [
     title: 'Samosa: Mint and Tamarind Chutney',
     note: 'Ounces of each.',
     boxes: [
-      { key: 'samosa', label: 'For every 2 Punjabi samosas', get: (a) => a.samosa },
-      { key: 'miniSamosa', label: 'For every 4 mini samosas', get: (a) => a.miniSamosa },
-      { key: 'onionSamosa', label: 'For every 6 onion samosas', get: (a) => a.onionSamosa },
+      { key: 'samosa', label: 'For every 2 Punjabi or mini samosas', get: (a) => a.samosa },
+      { key: 'onionSamosa', label: 'For every 4 onion samosas', get: (a) => a.onionSamosa },
     ],
   },
   {
@@ -98,7 +97,6 @@ export default function Extras() {
     const value: CateringExtras = {
       biryani: { quarter: v('biryani.quarter'), half: v('biryani.half'), threeQuarter: v('biryani.threeQuarter'), full: v('biryani.full') },
       samosa: v('samosa'),
-      miniSamosa: v('miniSamosa'),
       onionSamosa: v('onionSamosa'),
       tikki: v('tikki'),
       dry: { quarter: v('dry.quarter'), half: v('dry.half'), full: v('dry.full') },
