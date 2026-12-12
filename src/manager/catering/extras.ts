@@ -14,25 +14,28 @@ export interface ExtraRule {
   dishes: string[];
   /** Dishes whose name has any of these words are left out ("Samosa Chaat" has its own chutneys). */
   except?: string[];
+  /** The dish name must also have one of these words ("dum" for the dum biryani rule). */
+  needs?: string[];
   /** The extras, as they are called in the kitchen. The same name in two rules adds up into one row. */
   extras: string[];
   /** Ounces of each extra per piece of the dish. */
   ozPerPiece?: number;
-  /** Ounces of each extra for a half tray and for a full tray of the dish. A part tray up to a half is part
-   *  of the half-tray amount; above a half, part of the full-tray amount; each whole tray gets the full amount. */
-  halfFull?: [number, number];
   /** Ounces of each extra for up to a full tray of the dish: [trays, oz], smallest first. More than a full
    *  tray gets the full-tray amount for each tray. */
   trayTable?: [number, number][];
 }
 
+/** Ounces for a 1/4, 1/2, 3/4 and full tray. */
+export type TrayAmounts = CateringExtras['biryani'];
+
 /** The amounts the manager can change (everything in CateringExtras but updatedAt). */
 export type ExtraAmounts = Omit<CateringExtras, 'updatedAt'>;
 
-/** The owner's amounts (Nov 21, 2026): biryani 24 oz raita and salan for a half tray, 1/4 tray (48 oz) for a
- *  full tray; samosas 2 oz of each chutney per 2; tikkis 2 oz chilli dip per 4; dry items 16 / 24 / 38 oz. */
+/** The owner's amounts. Biryani (Dec 12, 2026): raita 16 / 24 / 38 oz for a 1/4, 1/2 and 3/4 tray and a
+ *  quarter tray (48 oz) for a full tray; a dum biryani also gets the same amount of salan. Nov 21, 2026: samosas 2 oz of each chutney per 2;
+ *  tikkis 2 oz chilli dip per 4; dry items 16 / 24 / 38 oz. */
 export const STARTING_EXTRAS: ExtraAmounts = {
-  biryani: { half: 24, full: 48 },
+  biryani: { quarter: 16, half: 24, threeQuarter: 38, full: 48 },
   samosa: 2,
   tikki: 2,
   dry: { quarter: 16, half: 24, full: 38 },
@@ -47,8 +50,14 @@ const oz = (v: unknown, fallback: number) => (typeof v === 'number' && Number.is
 export function extraAmounts(saved: Partial<CateringExtras> | null | undefined): ExtraAmounts {
   const s = STARTING_EXTRAS;
   if (!saved) return s;
+  const trays = (v: Partial<TrayAmounts> | undefined, d: TrayAmounts): TrayAmounts => ({
+    quarter: oz(v?.quarter, d.quarter),
+    half: oz(v?.half, d.half),
+    threeQuarter: oz(v?.threeQuarter, d.threeQuarter),
+    full: oz(v?.full, d.full),
+  });
   return {
-    biryani: { half: oz(saved.biryani?.half, s.biryani.half), full: oz(saved.biryani?.full, s.biryani.full) },
+    biryani: trays(saved.biryani, s.biryani),
     samosa: oz(saved.samosa, s.samosa),
     tikki: oz(saved.tikki, s.tikki),
     dry: { quarter: oz(saved.dry?.quarter, s.dry.quarter), half: oz(saved.dry?.half, s.dry.half), full: oz(saved.dry?.full, s.dry.full) },
@@ -58,14 +67,19 @@ export function extraAmounts(saved: Partial<CateringExtras> | null | undefined):
 /** The rules with these amounts. First matching rule wins, so "Chicken 65 Biryani" gets the biryani
  *  extras, not the dry-item dip. */
 export function rulesFor(a: ExtraAmounts): ExtraRule[] {
-  const biryani: [number, number] = [a.biryani.half, a.biryani.full];
+  const table = (t: TrayAmounts): [number, number][] => [[0.25, t.quarter], [0.5, t.half], [0.75, t.threeQuarter], [1, t.full]];
+  // Every spelling seen in the catering chats, short forms ("Vij spl chk biry") and typos included: a word
+  // that starts with one of these. "Biryani Rice" is the plain rice side: no raita or salan (owner, 2026-12-11).
+  const biryani = ['biry', 'biri', 'briy', 'bria', 'bryan', 'byria'];
   return [
-    // Every spelling seen in the catering chats, short forms ("Vij spl chk biry") and typos included: a word
-    // that starts with one of these. "Biryani Rice" is the plain rice side: no raita or salan (owner, 2026-12-11).
-    { dishes: ['biry', 'biri', 'briy', 'bria', 'bryan', 'byria'], except: ['rice'], extras: ['Raita', 'Salan'], halfFull: biryani },
+    // Dum biryani ("Dum" in the name): raita and the same amount of salan (owner, 2026-12-12). Vijayawada,
+    // goat and lamb biryanis are never dum.
+    { dishes: biryani, needs: ['dum'], except: ['rice'], extras: ['Raita', 'Salan'], trayTable: table(a.biryani) },
+    // Every other biryani: raita only (owner, 2026-12-12).
+    { dishes: biryani, except: ['rice'], extras: ['Raita'], trayTable: table(a.biryani) },
     // "Vijayawada Chicken" is the Vijayawada boneless chicken biryani (owner, 2026-11-28), often written
     // without the word biryani ("Vij spl chicken"). Other Vijayawada dishes (a curry or fry) are left out.
-    { dishes: ['vij'], except: ['curry', 'fry', 'masala', 'gravy', '65', 'rice'], extras: ['Raita', 'Salan'], halfFull: biryani },
+    { dishes: ['vij'], except: ['curry', 'fry', 'masala', 'gravy', '65', 'rice'], extras: ['Raita'], trayTable: table(a.biryani) },
     // Samosas: the amount is for every 2.
     { dishes: ['samosa'], except: ['chaat'], extras: ['Mint Chutney', 'Tamarind Chutney'], ozPerPiece: a.samosa / 2 },
     // Tikkis and croquettes: the amount is for every 4. The menu's "Beetroot Mozzarella Cheese Tikki"
@@ -105,7 +119,7 @@ export function ruleFor(name: string, rules: ExtraRule[] = EXTRA_RULES): ExtraRu
   const n = ` ${name.replace(/^\s*\d+\s*[.)]\s*/, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
   // A number must be the whole word ("65", not "650"); a word may go on ("croquet" finds "Croquettes").
   const has = (w: string) => n.includes(/^\d+$/.test(w) ? ` ${w} ` : ` ${w}`);
-  return rules.find((r) => r.dishes.some(has) && !(r.except ?? []).some(has)) ?? null;
+  return rules.find((r) => r.dishes.some(has) && (!r.needs || r.needs.some(has)) && !(r.except ?? []).some(has)) ?? null;
 }
 
 /** Ounces of each extra for one dish line; null when the amount can't be worked out (no quantity, or a
@@ -117,12 +131,6 @@ export function extraOz(rule: ExtraRule, qty: number | null, unit: string): numb
   const trays = u === 'full tray' || (u === '' && qty < 1) ? qty : u === 'half tray' ? qty / 2 : u === 'pieces' ? qty / PIECES_PER_TRAY : null;
   if (trays === null) return null;
   if (rule.ozPerPiece !== undefined) return trays * PIECES_PER_TRAY * rule.ozPerPiece;
-  if (rule.halfFull) {
-    const [half, full] = rule.halfFull;
-    const whole = Math.floor(trays + 1e-9);
-    const rest = Math.max(0, trays - whole);
-    return whole * full + (rest <= 0.5 + 1e-9 ? (rest / 0.5) * half : rest * full);
-  }
   const t = rule.trayTable ?? [];
   if (!t.length) return null;
   if (trays > 1) return trays * t[t.length - 1][1];
