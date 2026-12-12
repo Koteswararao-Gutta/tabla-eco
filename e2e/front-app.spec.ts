@@ -52,9 +52,9 @@ test('manager app: every tab opens with no PIN', async ({ context }) => {
   await page.screenshot({ path: `${SHOTS}/manager-more.png` });
 });
 
-test('↻ Refresh reloads the app in place: front, manager and kitchen', async ({ context }) => {
+test('Zelle QR code opens full-screen in the front and manager apps; never in the kitchen; no Refresh', async ({ context }) => {
   // Staff hours "closed", so a sample order due within the hour can't cover the kitchen keypad with the
-  // full-screen alarm (it did when CI ran at 5:48 PM Arizona time).
+  // full-screen alarm.
   await context.addInitScript(() => {
     if (localStorage.getItem('tabla:singletons')) return;
     const days = Array.from({ length: 7 }, () => ({ closed: true }));
@@ -63,21 +63,23 @@ test('↻ Refresh reloads the app in place: front, manager and kitchen', async (
   for (const path of ['/front/catering', '/manager/catering']) {
     const page = await openScreen(context, path);
     await expect(page.getByRole('heading', { name: 'Catering' })).toBeVisible();
-    const marker = await page.evaluate(() => ((window as unknown as { refreshMarker: number }).refreshMarker = 1));
-    expect(marker).toBe(1);
-    await page.getByRole('button', { name: 'Refresh' }).click();
-    await page.waitForFunction(() => !(window as unknown as { refreshMarker?: number }).refreshMarker);
-    await expect(page).toHaveURL(new RegExp('#' + path + '$'));
-    await expect(page.getByRole('heading', { name: 'Catering' })).toBeVisible();
-    await page.screenshot({ path: `${SHOTS}/refresh-${path.split('/')[1]}.png` });
+    await expect(page.getByRole('button', { name: 'Refresh' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Zelle QR code' }).click();
+    const qr = page.getByRole('dialog', { name: 'Zelle QR code' });
+    await expect(qr).toBeVisible();
+    const img = qr.getByRole('img');
+    // The picture loaded, at its own size (shown unchanged), and fills most of the screen width.
+    await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBe(795);
+    expect((await img.boundingBox())!.width).toBeGreaterThan(350);
+    await page.screenshot({ path: `${SHOTS}/zelle-${path.split('/')[1]}.png` });
+    await qr.getByRole('button', { name: 'Close' }).click();
+    await expect(qr).toHaveCount(0);
     await page.close();
   }
 
   const page = await openScreen(context, '/kitchen');
   for (const d of '1234') await page.getByRole('button', { name: d, exact: true }).click();
-  await page.evaluate(() => ((window as unknown as { refreshMarker: number }).refreshMarker = 1));
-  await page.getByRole('button', { name: 'Refresh' }).click();
-  await page.waitForFunction(() => !(window as unknown as { refreshMarker?: number }).refreshMarker);
-  // Still unlocked after the reload.
   await expect(page.getByRole('button', { name: 'Lock' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Refresh' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Zelle QR code' })).toHaveCount(0);
 });
