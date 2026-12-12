@@ -1,7 +1,7 @@
 // Pure helpers for catering orders, shared by the manager Catering tab and the kitchen tablet.
 // No React, no store: everything takes `now` so it is easy to test.
 import type { CateringOrder, EditedBy, OrderEdit, OrderLine, ScannedOrder } from '@shared/data';
-import { cleanLine, findDish, itemLines, itemTexts, linesText, norm, normalizeUnit, orderLines, qtyValue, type Dish } from './lines';
+import { cleanLine, dishLabel, findDish, itemLines, itemTexts, linesText, norm, normalizeUnit, orderLines, qtyValue, type Dish } from './lines';
 
 export { itemLines };
 
@@ -195,7 +195,8 @@ export const blankLine = (unit = ''): LineDraft => ({ dishId: null, name: '', qt
 const qtyInput = (q: number | null) => (q === null || !Number.isFinite(q) ? '' : String(Math.round(q * 100) / 100));
 
 export function draftFromLine(l: OrderLine): LineDraft {
-  const d: LineDraft = { dishId: l.dishId ?? null, name: l.name, qty: qtyInput(l.qty), unit: l.unit, note: l.note };
+  // A menu dish shows as people say it ("Punjabi Samosa", not "2. Punjabi Samosa (2 pc)").
+  const d: LineDraft = { dishId: l.dishId ?? null, name: l.dishId && !l.extra ? dishLabel(l.name) : l.name, qty: qtyInput(l.qty), unit: l.unit, note: l.note };
   if (l.text) d.text = l.text;
   if (l.check) d.check = true;
   if (l.extra) d.extra = l.extra;

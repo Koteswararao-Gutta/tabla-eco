@@ -34,8 +34,8 @@ test('estimate: priced from the list, sent on WhatsApp, then made into an order'
   // Biryani raita and salan come with it, free.
   await expect(prices.getByText('Included').first()).toBeVisible();
   await sheet.getByRole('button', { name: 'Save estimate' }).click();
-  await expect(sheet.getByText('Please enter a price for Samosa (2).')).toBeVisible();
-  await prices.getByLabel('Price of Samosa (2)').fill('50');
+  await expect(sheet.getByText('Please enter a price for Samosa.')).toBeVisible();
+  await prices.getByLabel('Price of Samosa').fill('50');
   await sheet.getByLabel('Discount $ (optional)').fill('20');
   await expect(sheet.getByTestId('estimate-total')).toContainText('$280');
   await page.screenshot({ path: `${SHOTS}/estimate-form.png`, fullPage: true });

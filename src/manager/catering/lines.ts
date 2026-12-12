@@ -112,7 +112,7 @@ export function lineText(l: OrderLine): string {
   const q = qtyText(l);
   const note = [l.extra ? 'extra' : '', l.note.trim()].filter(Boolean).join(', ');
   // Tidied like itemLines, so a "1 1/2" or "½" in a name or note still reads back as the same line.
-  return tidyQty(`${l.name.trim()}${q ? `, ${q}` : ''}${note ? ` (${note})` : ''}`);
+  return tidyQty(`${dishLabel(l.name)}${q ? `, ${q}` : ''}${note ? ` (${note})` : ''}`);
 }
 
 /** All lines as the order's `items` text, one per line. */
@@ -152,6 +152,20 @@ export function menuDishes(menu: ToastMenu | null | undefined): Dish[] {
   return out;
 }
 
+/** A dish name as people say it: the Toast menu's number and piece count dropped, so
+ *  "2. Punjabi Samosa (2 pc)" reads "Punjabi Samosa". The order's own quantity says how many
+ *  ("20 pieces" = 20 samosas). Anything else in brackets stays: "(V)", "(Serves 2)", "(Bone-in)". */
+export function dishLabel(name: string): string {
+  const t = name.trim();
+  const out = t
+    .replace(/^\d+\s*[.)]\s*(?=\S)/, '')
+    .replace(/\s*[([]\s*\d+\s*(?:pcs?|pieces?|nos|ct|count)?\.?\s*[)\]]/gi, ' ')
+    .replace(/\s*[-–—,]?\s*\b\d+\s*(?:pcs?|pieces?)\.?\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return out || t;
+}
+
 export const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
 
 export const dishById = (id: string | null | undefined, dishes: Dish[]) => (id ? dishes.find((d) => d.id === id) ?? null : null);
@@ -161,13 +175,13 @@ export const dishById = (id: string | null | undefined, dishes: Dish[]) => (id ?
 export function findDish(name: string, dishes: Dish[]): Dish | null {
   const key = norm(name);
   if (!key) return null;
-  const exact = dishes.find((d) => norm(d.name) === key);
+  const exact = dishes.find((d) => norm(d.name) === key) ?? dishes.find((d) => norm(dishLabel(d.name)) === key);
   if (exact) return exact;
   let best: Dish | null = null;
   for (const d of dishes) {
-    const k = norm(d.name);
+    const k = norm(dishLabel(d.name));
     if (k.length < 5 || key.length < 5) continue;
-    if ((k.startsWith(key) || key.startsWith(k)) && (!best || Math.abs(norm(best.name).length - key.length) > Math.abs(k.length - key.length))) best = d;
+    if ((k.startsWith(key) || key.startsWith(k)) && (!best || Math.abs(norm(dishLabel(best.name)).length - key.length) > Math.abs(k.length - key.length))) best = d;
   }
   return best;
 }
@@ -182,8 +196,8 @@ export function searchDishes(query: string, dishes: Dish[], max = 6): Dish[] {
   const whole = norm(query);
   const scored: { d: Dish; score: number }[] = [];
   for (const d of dishes) {
-    const w = words(d.name);
-    const joined = norm(d.name);
+    const w = words(dishLabel(d.name));
+    const joined = norm(dishLabel(d.name));
     let score = 0;
     let ok = true;
     for (const t of q) {
@@ -310,10 +324,10 @@ export function parseLine(line: string, dishes: Dish[] = []): { line: OrderLine;
   const { name: typed, sub } = dishFromLine(text);
   const dish = findDish(typed, dishes);
   const q = qtyFromLine(text, dish?.name);
-  const name = dish?.name ?? typed;
+  const name = dish ? dishLabel(dish.name) : typed;
   // A dish matched only by the start of its name ("Chicken 65 Biryani" -> "Chicken 65") is a guess.
   // ("Samosa (2)" on the menu is the same dish as "Samosa" typed.)
-  const same = !!dish && (norm(dish.name) === norm(typed) || norm(dish.name.replace(/\s*[([][^)\]]*[)\]]/g, '')) === norm(typed));
+  const same = !!dish && (norm(dish.name) === norm(typed) || norm(dishLabel(dish.name)) === norm(typed) || norm(dish.name.replace(/\s*[([][^)\]]*[)\]]/g, '')) === norm(typed));
   const sure = same && q.qty !== null && q.sure;
   return { line: { dishId: dish?.id ?? null, name, qty: q.qty, unit: q.unit, note: sub ? sub.charAt(0).toLowerCase() + sub.slice(1) : '', text, ...(sure ? {} : { check: true }) }, sure };
 }

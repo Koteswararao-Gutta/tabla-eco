@@ -4,7 +4,7 @@
 // typed in, or a line with no quantity) is listed as written, with the customer's name.
 import type { CateringOrder, OrderLine } from '@shared/data';
 import { byDueAsc, dayStart, timeLabel } from '../manager/catering/orders';
-import { UNITS, dishById, lineText, norm, normalizeUnit, orderLines, qtyText, type Dish } from '../manager/catering/lines';
+import { UNITS, dishById, dishLabel, lineText, norm, normalizeUnit, orderLines, qtyText, type Dish } from '../manager/catering/lines';
 
 type Order = CateringOrder;
 
@@ -71,7 +71,7 @@ export function prepFor(orders: Order[], day: number, dishes: Dish[] = []): Prep
       }
       // The menu's name, so a line renamed on one order (or a dish re-added in Toast with a new id) still adds up.
       const menuDish = dishById(l.dishId, dishes);
-      const name = menuDish?.name ?? l.name.trim();
+      const name = dishLabel(menuDish?.name ?? l.name);
       const key = norm(name);
       // Extras (raita, chutneys) after the dishes.
       const rank = menuDish ? dishes.indexOf(menuDish) : dishes.length + (l.extra ? 1 : 0);

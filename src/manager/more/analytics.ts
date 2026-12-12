@@ -4,7 +4,7 @@
 // on their own with what was paid on them, so a refund can be handled.
 import type { CateringOrder, OrderAmount, PayMethod, WithId } from '@shared/data';
 import { dayStart, fromInputs } from '../catering/orders';
-import { norm, orderLines } from '../catering/lines';
+import { dishLabel, norm, orderLines } from '../catering/lines';
 import { balance, depositTotal, isPaid, methodLabel, paidSoFar, payFrom, type Pay } from '../catering/pay';
 import { isCancelled, isDeleted } from '../catering/safety';
 
@@ -187,7 +187,7 @@ function countDishes(rows: Row[]): DishCount[] {
     const seen = new Set<string>();
     for (const l of orderLines(r.order)) {
       if (l.extra) continue;
-      const name = l.name.trim();
+      const name = dishLabel(l.name);
       if (!name) continue;
       const key = l.dishId ? 'id:' + l.dishId : 'n:' + norm(name);
       let d = by.get(key);

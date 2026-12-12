@@ -1,7 +1,7 @@
 // Catering name tags: one card per dish for the buffet table or the tray lid, printed on plain letter paper
 // (10 per sheet, cut along the marks). Pure helpers: no React, no store.
 import type { CateringOrder, ToastMenu } from '@shared/data';
-import { dishById, dishFromLine, findDish, menuDishes, orderLines, tidyCase, type Dish } from './lines';
+import { dishById, dishFromLine, dishLabel, findDish, menuDishes, orderLines, tidyCase, type Dish } from './lines';
 
 export { dishFromLine };
 
@@ -83,7 +83,7 @@ export function tagsForOrder(order: Partial<Pick<CateringOrder, 'items' | 'lines
     // The menu's name when the line is a menu dish; else the line's own name (an old order's line was read
     // from its text once, without its amount). The text is never read again here.
     const raw = menuDish?.name ?? line.name;
-    const { name, mark } = tagName(raw);
+    const { name, mark } = tagName(dishLabel(raw));
     // A name in another script (Telugu, Hindi) has no a-z letters: it is its own key, so it isn't taken for a repeat.
     const latin = name.toLowerCase().split(/[^a-z0-9]+/).map((w) => (w.length > 3 ? w.replace(/s$/, '') : w)).join('');
     const key = latin || name.toLowerCase().replace(/\s+/g, '');

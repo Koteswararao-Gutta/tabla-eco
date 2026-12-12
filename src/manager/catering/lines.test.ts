@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dishFromLine, itemTexts, lineText, menuDishes, normalizeUnit, orderLines, parseLine, qtyText, qtyValue, searchDishes, tidyQty } from './lines';
+import { dishFromLine, dishLabel, findDish, itemTexts, lineText, menuDishes, normalizeUnit, orderLines, parseLine, qtyText, qtyValue, searchDishes, tidyQty } from './lines';
 
 const menu = {
   groups: [
@@ -123,7 +123,7 @@ describe('dish names from typed lines', () => {
   it.each([
     ['Chicken Biryani for 40', 'Chicken Biryani', 40],
     ['Chicken Biryani for 40 people', 'Chicken Biryani', 40],
-    ['Samosa (2) 40 pcs', 'Samosa (2)', 40],
+    ['Samosa (2) 40 pcs', 'Samosa', 40],
   ])('%s', (text, name, qty) => {
     const l = parseLine(text, [...dishes, { id: 'sam', name: 'Samosa (2)', group: '', description: '' }]).line;
     expect(l.name).toBe(name);
@@ -210,5 +210,30 @@ describe('review fixes', () => {
     expect(read('CHICKEN 65, 2 half trays')).toEqual(['Chicken 65', 2, 'Half tray']);
     expect(read('Gobi 65')).toEqual(['Gobi 65', null, '']);
     expect(read('40 samosas')).toEqual(['Samosas', 40, '']);
+  });
+});
+
+describe('dish names without the menu number and piece count', () => {
+  const menu = [{ id: 'ps', name: '2. Punjabi Samosa (2 pc)', group: 'Veg Appetizers', description: '' }, { id: 'c65', name: 'Chicken 65', group: '', description: '' }];
+  it.each([
+    ['2. Punjabi Samosa (2 pc)', 'Punjabi Samosa'],
+    ['8. Beetroot Mozzarella Cheese Tikki (3 pc)', 'Beetroot Mozzarella Cheese Tikki'],
+    ['Onion Samosa (6 pcs) (V)', 'Onion Samosa (V)'],
+    ['Samosa (2)', 'Samosa'],
+    ['Spring Rolls - 6 pc', 'Spring Rolls'],
+    ['121. Hyderabadi Veg Dum Biryani', 'Hyderabadi Veg Dum Biryani'],
+    ['Chicken 65', 'Chicken 65'],
+    ['7 Up', '7 Up'],
+    ['Chicken Dum Biryani (Serves 2)', 'Chicken Dum Biryani (Serves 2)'],
+    ['Andhra Chicken Curry (Bone-in)', 'Andhra Chicken Curry (Bone-in)'],
+  ])('%s', (raw, want) => expect(dishLabel(raw)).toBe(want));
+  it('reads "20 pieces Punjabi Samosa", not "2. Punjabi Samosa (2 pc)"', () => {
+    const line = { dishId: 'ps', name: '2. Punjabi Samosa (2 pc)', qty: 20, unit: 'Pieces', note: '' };
+    expect(lineText(line)).toBe('Punjabi Samosa, 20 pieces');
+  });
+  it('finds the menu dish by the name people say', () => {
+    expect(findDish('Punjabi Samosa', menu)?.id).toBe('ps');
+    expect(searchDishes('punj', menu).map((d) => d.id)).toEqual(['ps']);
+    expect(parseLine('Punjabi samosa 20 pcs', menu)).toMatchObject({ line: { dishId: 'ps', name: 'Punjabi Samosa', qty: 20, unit: 'Pieces' }, sure: true });
   });
 });

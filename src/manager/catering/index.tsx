@@ -10,7 +10,7 @@ import {
 import { CalendarSheet } from './calendar';
 import { ScanPaste, type ScanFrom } from './ScanPaste';
 import { ItemsEditor, lastUnit } from './ItemsEditor';
-import { itemTexts, menuDishes, orderLines, qtyText, type Dish } from './lines';
+import { dishLabel, itemTexts, menuDishes, orderLines, qtyText, type Dish } from './lines';
 import { TagsSheet } from './TagsSheet';
 import { balance, depositError, depositTotal, fullAmountError, isPaid, itemsChangedSincePrice, methodLabel, NO_PAY, paidSoFar, PAY_METHODS, payEventText, payFrom, payLabel, REFUND_NOTE_MAX, staffNames, unpaidDone, type Pay } from './pay';
 import { savePay } from './payWrite';
@@ -406,7 +406,7 @@ export function ItemList({ lines, className, showChecks }: { lines: OrderLine[];
           <li key={i}>
             {q && <b className="c-qty-text">{q}</b>}
             {q && ' '}
-            {l.name}
+            {dishLabel(l.name)}
             {l.note.trim() && <span className="c-item-note"> · {l.note.trim()}</span>}
             {extra && <> {extra}</>}
             {check && <> {check}</>}
