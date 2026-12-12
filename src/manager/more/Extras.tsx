@@ -26,7 +26,10 @@ const GROUPS: { title: string; note: string; boxes: Box[] }[] = [
   {
     title: 'Samosa: Mint and Tamarind Chutney',
     note: 'Ounces of each.',
-    boxes: [{ key: 'samosa', label: 'For every 2 samosas', get: (a) => a.samosa }],
+    boxes: [
+      { key: 'samosa', label: 'For every 2 Punjabi or mini samosas', get: (a) => a.samosa },
+      { key: 'onionSamosa', label: 'For every 4 onion samosas', get: (a) => a.onionSamosa },
+    ],
   },
   {
     title: 'Beetroot tikki and croquettes: Chilli Dip',
@@ -94,6 +97,7 @@ export default function Extras() {
     const value: CateringExtras = {
       biryani: { quarter: v('biryani.quarter'), half: v('biryani.half'), threeQuarter: v('biryani.threeQuarter'), full: v('biryani.full') },
       samosa: v('samosa'),
+      onionSamosa: v('onionSamosa'),
       tikki: v('tikki'),
       dry: { quarter: v('dry.quarter'), half: v('dry.half'), full: v('dry.full') },
       updatedAt: store.now(),
@@ -126,7 +130,6 @@ export default function Extras() {
                   <li key={b.key} className="e-price-row">
                     <span className="e-price-name">
                       {b.label}
-                      {num(value) !== num(starting[b.key]) && <small>Started at {starting[b.key]} oz</small>}
                     </span>
                     <span className="e-price-box">
                       <input

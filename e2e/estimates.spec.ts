@@ -228,10 +228,12 @@ test('automatic extras: the manager changes the raita and salan amounts and new 
   await expect(page.getByTestId('extra-biryani.half')).toHaveValue('24');
   await expect(page.getByTestId('extra-biryani.threeQuarter')).toHaveValue('38');
   await expect(page.getByTestId('extra-biryani.full')).toHaveValue('48');
+  await expect(page.getByTestId('extra-samosa')).toHaveValue('2');
+  await expect(page.getByTestId('extra-onionSamosa')).toHaveValue('2');
   await page.screenshot({ path: `${SHOTS}/automatic-extras-start.png`, fullPage: true });
   await expect(page.getByTestId('save-extras')).toBeDisabled();
   await page.getByTestId('extra-biryani.half').fill('16');
-  await expect(page.getByText('Started at 24 oz')).toBeVisible();
+  await expect(page.getByText(/Started at/)).toHaveCount(0);
   // A typo is caught before it is saved.
   await page.getByTestId('extra-biryani.full').fill('abc');
   await expect(page.getByTestId('save-extras')).toBeDisabled();
