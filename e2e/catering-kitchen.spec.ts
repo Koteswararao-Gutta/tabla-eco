@@ -901,7 +901,7 @@ test('kitchen edits an order: tablet shows only the updated order, manager app k
   await edit.getByRole('button', { name: '+ Add item' }).click();
   await expect(edit.getByLabel('Item 5 dish')).toBeFocused();
   await edit.getByLabel('Item 5 dish').fill('samosa');
-  await edit.getByRole('listbox', { name: 'Dishes on the menu' }).getByRole('option', { name: /^Samosa \(2\)/ }).click();
+  await edit.getByRole('listbox', { name: 'Dishes on the menu' }).getByRole('option', { name: /^Samosa/ }).click();
   await expect(edit.getByLabel('Item 5 quantity')).toBeFocused();
   await edit.getByLabel('Item 5 quantity').fill('25');
   await edit.getByLabel('Item 5 unit').selectOption('Pieces');
@@ -918,7 +918,7 @@ test('kitchen edits an order: tablet shows only the updated order, manager app k
   expect(o.history![0]).toMatchObject({
     by: 'kitchen',
     // The old order had no raita or salan, so none are added; the new samosas bring their chutneys.
-    changes: ['People: 40 → 50', 'Items: Chicken dum biryani, 2 large trays → Chicken Dum Biryani, 3 Full trays', 'Item added: Samosa (2), 25 pieces', 'Item added: Mint Chutney, 38 oz (extra)', 'Item added: Tamarind Chutney, 38 oz (extra)'],
+    changes: ['People: 40 → 50', 'Items: Chicken dum biryani, 2 large trays → Chicken Dum Biryani, 3 Full trays', 'Item added: Samosa, 25 pieces', 'Item added: Mint Chutney, 38 oz (extra)', 'Item added: Tamarind Chutney, 38 oz (extra)'],
   });
 
   // Tablet card shows only the updated order, no change history.
@@ -931,7 +931,7 @@ test('kitchen edits an order: tablet shows only the updated order, manager app k
   await manager.getByRole('button', { name: /Priya Sharma/ }).click();
   const details = manager.getByRole('dialog', { name: 'Order details' });
   await expect(details.getByTestId('edit-history')).toContainText('Kitchen');
-  await expect(details.getByTestId('edit-history')).toContainText('Item added: Samosa (2), 25 pieces');
+  await expect(details.getByTestId('edit-history')).toContainText('Item added: Samosa, 25 pieces');
   await details.getByRole('button', { name: 'Edit' }).click();
   const mEdit = manager.getByRole('dialog', { name: 'Edit order' });
   await mEdit.getByLabel('Time').fill('18:00');
@@ -1670,7 +1670,7 @@ test('auto extras: biryani brings raita and salan, samosas their chutneys; they 
 
   const saved = (await readCollection<CateringOrder>(manager, 'orders')).find((o) => o.customerName === 'Extras Test')!;
   expect(saved.items).toBe(
-    'Chicken Dum Biryani, 2 Full trays\nSamosa (2), 20 pieces\nGulab Jamun, 50 pieces\nRaita, 38 oz (extra)\nMint Chutney, 24 oz (extra)\nTamarind Chutney, 24 oz (extra)',
+    'Chicken Dum Biryani, 2 Full trays\nSamosa, 20 pieces\nGulab Jamun, 50 pieces\nRaita, 38 oz (extra)\nMint Chutney, 24 oz (extra)\nTamarind Chutney, 24 oz (extra)',
   );
   expect(saved.lines![3]).toMatchObject({ name: 'Raita', extra: 'Raita', extraEdited: true });
   expect(saved.lines![4]).toMatchObject({ name: 'Mint Chutney', extra: 'Mint Chutney' });

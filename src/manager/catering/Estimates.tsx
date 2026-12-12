@@ -9,7 +9,7 @@ import { store, useDoc, useSingleton, type CateringEstimate, type ScannedOrder, 
 import { guardTaps } from './tapGuard';
 import { amountLabel, dayLabel, NAME_MAX, parseQty, telHref, timeLabel, toTimeInput } from './orders';
 import { ItemsEditor, lastUnit } from './ItemsEditor';
-import { menuDishes, qtyText } from './lines';
+import { dishLabel, menuDishes, qtyText } from './lines';
 import { priceList } from './prices';
 import {
   customerWhatsappHref, draftPrice, emptyEstimateForm, estimateFields, estimateFormFromScan, estimateText, estimateTotals, formFromEstimate, formTotals, validateEstimate, VALID_DAYS,
@@ -164,7 +164,7 @@ function EstimateSummary({ estimate: e, now, onClose, onMakeOrder, onOpenOrder, 
                 <span className="e-priced-name">
                   {q && <b className="c-qty-text">{q}</b>}
                   {q && ' '}
-                  {l.name}
+                  {dishLabel(l.name)}
                   {l.note.trim() && <span className="c-item-note"> · {l.note.trim()}</span>}
                 </span>
                 <span className="e-priced-amt">{l.extra ? 'Included' : amountLabel(l.price ?? 0)}</span>
@@ -417,7 +417,7 @@ function EstimateFormView({ estimate, dirty, onSaved, onCancel }: { estimate: Es
               const p = draftPrice(d, list);
               const qn = parseQty(d.qty);
               const q = qtyText({ qty: qn === null || Number.isNaN(qn) ? null : qn, unit: d.unit });
-              const label = `${d.name.trim()}${q ? `, ${q}` : ''}`;
+              const label = `${dishLabel(d.name)}${q ? `, ${q}` : ''}`;
               return (
                 <li key={i} className="e-price-row" data-testid="price-row">
                   <span className="e-price-name">
@@ -442,7 +442,7 @@ function EstimateFormView({ estimate, dirty, onSaved, onCancel }: { estimate: Es
                       <input
                         className="t-input"
                         inputMode="decimal"
-                        aria-label={`Price of ${d.name.trim()}`}
+                        aria-label={`Price of ${dishLabel(d.name)}`}
                         placeholder={p.fromList !== null ? String(p.fromList) : 'Price'}
                         value={d.price ?? ''}
                         aria-invalid={!!errors.lines && p.price === null}

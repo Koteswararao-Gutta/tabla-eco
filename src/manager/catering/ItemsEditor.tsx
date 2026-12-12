@@ -2,7 +2,7 @@
 // Typing a dish shows matching dishes from the Toast menu; a dish that isn't on the menu is saved as typed.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { deviceValue, setDeviceValue, useSingleton } from '@shared/data';
-import { norm, searchDishes, UNITS, type Dish } from './lines';
+import { dishLabel, norm, searchDishes, UNITS, type Dish } from './lines';
 import { blankLine, parseQty, type LineDraft } from './orders';
 import { extraAmounts, missingExtras, rulesFor, withExtras } from './extras';
 
@@ -22,6 +22,9 @@ export function ItemsEditor({ lines, dishes, onChange, invalid }: Props) {
   // Which row's dish box is open for suggestions, and the highlighted suggestion.
   const [open, setOpen] = useState<number | null>(null);
   const [hi, setHi] = useState(0);
+  // The row whose dish is being typed: its menu list stays open even once the typing matches a dish
+  // ("samosa" is Samosa, but Samosa Chaat and Onion Samosa are still offered).
+  const [typed, setTyped] = useState<number | null>(null);
   // Auto extras (raita with biryani, ...) taken off by hand, so they aren't added back. An order opened
   // without an extra it would get (taken off before, or saved before extras existed) counts as taken off.
   // How much of each extra: the manager's amounts (☰ More > Automatic extras), or the starting ones.
@@ -54,14 +57,16 @@ export function ItemsEditor({ lines, dishes, onChange, invalid }: Props) {
   };
 
   const typeDish = (i: number, name: string) => {
-    const exact = dishes.find((d) => norm(d.name) === norm(name));
+    const exact = dishes.find((d) => norm(d.name) === norm(name) || norm(dishLabel(d.name)) === norm(name));
     edit(i, { name, dishId: exact ? exact.id : null });
     setOpen(i);
+    setTyped(i);
     setHi(0);
   };
   const pick = (i: number, d: Dish) => {
-    edit(i, { name: d.name, dishId: d.id });
+    edit(i, { name: dishLabel(d.name), dishId: d.id });
     setOpen(null);
+    setTyped(null);
     focus(i, 'qty');
   };
   const add = () => {
@@ -84,7 +89,7 @@ export function ItemsEditor({ lines, dishes, onChange, invalid }: Props) {
       {lines.map((l, i) => {
         const n = i + 1;
         const picked = !!l.dishId;
-        const matches = open === i && !picked && !l.extra && l.name.trim() ? searchDishes(l.name, dishes) : [];
+        const matches = open === i && (!picked || typed === i) && !l.extra && l.name.trim() ? searchDishes(l.name, dishes) : [];
         const listId = `c-dish-list-${i}`;
         const label = l.extra ? `Extra ${l.extra}` : `Item ${n}`;
         return (
@@ -116,8 +121,11 @@ export function ItemsEditor({ lines, dishes, onChange, invalid }: Props) {
                 onBlur={() => {
                   // Typed a menu name exactly ("chicken 65"): show it as the menu has it.
                   const d = l.dishId ? dishes.find((x) => x.id === l.dishId) : null;
-                  if (d && d.name !== l.name) edit(i, { name: d.name });
-                  setTimeout(() => setOpen((o) => (o === i ? null : o)), 150);
+                  if (d && dishLabel(d.name) !== l.name) edit(i, { name: dishLabel(d.name) });
+                  setTimeout(() => {
+                    setOpen((o) => (o === i ? null : o));
+                    setTyped((t) => (t === i ? null : t));
+                  }, 150);
                 }}
                 onKeyDown={(e) => {
                   if (!matches.length) return;
@@ -158,7 +166,7 @@ export function ItemsEditor({ lines, dishes, onChange, invalid }: Props) {
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => pick(i, d)}
                     >
-                      <span className="c-dish-name">{d.name}</span>
+                      <span className="c-dish-name">{dishLabel(d.name)}</span>
                       {d.group && <span className="c-dish-group">{d.group}</span>}
                     </button>
                   </li>

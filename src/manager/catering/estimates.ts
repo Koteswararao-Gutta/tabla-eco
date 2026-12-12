@@ -2,7 +2,7 @@
 // message. Pure helpers: no React, no store.
 import type { CateringEstimate, CateringPrices, EstimateLine, ScannedOrder } from '@shared/data';
 import type { Dish } from './lines';
-import { qtyText } from './lines';
+import { dishLabel, qtyText } from './lines';
 import {
   amountError, amountInput, amountLabel, blankLine, dateText, draftFromLine, formFromScan, fromInputs, linesFromForm, NAME_MAX, parseAmount, parseQty, timeLabel, toDateInput, toTimeInput,
   type LineDraft, type OrderForm,
@@ -98,7 +98,7 @@ export function validateEstimate(f: EstimateForm, list: CateringPrices): Estimat
   else if (badQty >= 0) e.lines = `Please check the quantity of item ${badQty + 1}: enter a number like 2 or 1.5.`;
   else if (noName >= 0) e.lines = `Item ${noName + 1} has no dish. Please add the dish, or remove the row.`;
   else if (badPrice >= 0) e.lines = `Please check the price of ${f.lines[badPrice].name.trim()}: enter an amount like 80.`;
-  else if (noPrice >= 0) e.lines = `Please enter a price for ${f.lines[noPrice].name.trim()}.`;
+  else if (noPrice >= 0) e.lines = `Please enter a price for ${dishLabel(f.lines[noPrice].name)}.`;
   if (amountError(f.discount)) e.discount = 'Please enter an amount like 20, or leave it empty.';
   if (f.type === 'delivery' && amountError(f.deliveryFee)) e.deliveryFee = 'Please enter an amount like 25, or leave it empty.';
   return e;
@@ -168,7 +168,7 @@ export function estimateText(e: CateringEstimate, restaurant = 'Tabla Indian Res
   for (const l of e.lines ?? []) {
     const q = qtyText(l);
     const price = l.extra ? 'included' : amountLabel(l.price ?? 0);
-    out.push(`• ${plain(l.name)}${q ? `, ${q}` : ''}${l.note.trim() ? ` (${plain(l.note)})` : ''}: ${price}`);
+    out.push(`• ${plain(dishLabel(l.name))}${q ? `, ${q}` : ''}${l.note.trim() ? ` (${plain(l.note)})` : ''}: ${price}`);
   }
   out.push('');
   const money = t.discount || t.deliveryFee || t.tax;
