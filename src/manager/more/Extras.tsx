@@ -132,7 +132,6 @@ export default function Extras() {
                   <li key={b.key} className="e-price-row">
                     <span className="e-price-name">
                       {b.label}
-                      {num(value) !== num(starting[b.key]) && <small>Started at {starting[b.key]} oz</small>}
                     </span>
                     <span className="e-price-box">
                       <input

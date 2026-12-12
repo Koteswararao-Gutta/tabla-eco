@@ -234,7 +234,7 @@ test('automatic extras: the manager changes the raita and salan amounts and new 
   await page.screenshot({ path: `${SHOTS}/automatic-extras-start.png`, fullPage: true });
   await expect(page.getByTestId('save-extras')).toBeDisabled();
   await page.getByTestId('extra-biryani.half').fill('16');
-  await expect(page.getByText('Started at 24 oz')).toBeVisible();
+  await expect(page.getByText(/Started at/)).toHaveCount(0);
   // A typo is caught before it is saved.
   await page.getByTestId('extra-biryani.full').fill('abc');
   await expect(page.getByTestId('save-extras')).toBeDisabled();
