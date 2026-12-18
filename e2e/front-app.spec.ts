@@ -5,12 +5,13 @@ test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
 
 const SHOTS = process.env.SHOT_DIR || 'test-results';
 
-test('front app: Catering only, no tab bar; no Screens, no Staff, no ☰, no PIN', async ({ context }) => {
+test('front app: Catering and Reservations only; no Screens, no Staff, no ☰, no PIN', async ({ context }) => {
   const page = await openScreen(context, '/front');
   await expect(page).toHaveURL(/#\/front\/catering$/);
-  // Catering only, so no tab bar at the bottom.
+  // Two tabs: Catering and Reservations.
   await expect(page.getByRole('heading', { name: 'Catering' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Catering', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Catering', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Reservations', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Staff', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'More' })).toHaveCount(0);
   await page.screenshot({ path: `${SHOTS}/front-catering.png` });

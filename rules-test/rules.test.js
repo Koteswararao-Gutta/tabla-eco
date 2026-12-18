@@ -115,6 +115,28 @@ test('orderAmounts: an old amount without a log can start one', async () => {
   await assertSucceeds(updateDoc(doc(db, 'orderAmounts/o1'), { log: [pay('paid', 3)], updatedAt: 3 }));
 });
 
+// ---------- reservations ----------
+
+const reservation = { id: 'r1', name: 'Sharma', phone: '480-555-0101', people: 6, dueAt: 1_800_000_000_000, status: 'booked', createdAt: 1, updatedAt: 1 };
+
+test('reservations: create, arrive, stop the chime, cancel; never deleted', async () => {
+  await assertSucceeds(setDoc(doc(db, 'reservations/r1'), reservation));
+  await assertSucceeds(updateDoc(doc(db, 'reservations/r1'), { frontAckFor: reservation.dueAt, updatedAt: 2 }));
+  await assertSucceeds(updateDoc(doc(db, 'reservations/r1'), { status: 'arrived', updatedAt: 3 }));
+  await assertSucceeds(updateDoc(doc(db, 'reservations/r1'), { status: 'cancelled', updatedAt: 4 }));
+  await assertFails(deleteDoc(doc(db, 'reservations/r1')));
+  await assertFails(getDoc(doc(nobody, 'reservations/r1')));
+});
+
+test('reservations: need a name, whole party size and a known status', async () => {
+  await assertFails(setDoc(doc(db, 'reservations/r1'), { ...reservation, name: '' }));
+  await assertFails(setDoc(doc(db, 'reservations/r1'), { ...reservation, people: 0 }));
+  await assertFails(setDoc(doc(db, 'reservations/r1'), { ...reservation, people: 2.5 }));
+  await assertFails(setDoc(doc(db, 'reservations/r1'), { ...reservation, status: 'gone' }));
+  const { phone, ...noPhone } = reservation;
+  await assertFails(setDoc(doc(db, 'reservations/r1'), noPhone));
+});
+
 // ---------- estimates ----------
 
 test('estimates: soft delete with deletedAt', async () => {

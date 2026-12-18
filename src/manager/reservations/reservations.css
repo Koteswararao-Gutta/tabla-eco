@@ -1,0 +1,13 @@
+/* Reservations (front and manager apps). Cards and the details sheet reuse the Catering look (catering.css). */
+.r-card-meta { color: var(--muted); font-size: 0.95rem; }
+.r-people { font-weight: 650; color: var(--ink); }
+.r-sound { width: 100%; margin-bottom: 12px; border-style: dashed; color: var(--accent); }
+
+/* The front app's 30-minute reminder: a calm banner at the top of every tab (no flashing, unlike the kitchen). */
+.r-remind { position: fixed; top: 0; left: 0; right: 0; z-index: 40; display: flex; justify-content: center; padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px; pointer-events: none; }
+.r-remind-in { pointer-events: auto; width: 100%; max-width: 536px; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: var(--radius); background: var(--accent-soft); border: 1px solid var(--accent); box-shadow: var(--shadow); }
+.r-bell { flex: none; font-size: 1.3rem; }
+.r-remind-list { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; line-height: 1.35; }
+.r-remind-when { color: var(--muted); white-space: nowrap; }
+.r-remind-btn { flex: none; }
+body:has(.r-remind) .t-page { padding-top: 96px; }

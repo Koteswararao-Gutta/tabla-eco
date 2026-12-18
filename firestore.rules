@@ -110,6 +110,21 @@ service cloud.firestore {
         // 'manager' or 'front' (missing on addresses saved before it existed): manager-only alerts skip 'front'.
         && (!('app' in request.resource.data) || request.resource.data.app in ['manager', 'front']);
     }
+    // A table reservation taken over the phone (front and manager apps; the kitchen never loads it).
+    function validReservation(d) {
+      return d.name is string && d.name.size() > 0 && d.name.size() <= 200
+        && d.phone is string && d.phone.size() <= 40
+        && d.people is int && d.people >= 1 && d.people <= 500
+        && d.dueAt is number
+        && d.status in ['booked', 'arrived', 'cancelled']
+        && (!('frontAckFor' in d) || d.frontAckFor == null || d.frontAckFor is number)
+        && d.updatedAt is number;
+    }
+    match /reservations/{id} {
+      allow read: if allowed();
+      allow create, update: if allowed() && small() && validReservation(request.resource.data);
+      allow delete: if false; // "Cancel" keeps it, with status 'cancelled'
+    }
     match /staffWeeks/{id}  { allow read: if allowed(); allow create, update: if allowed() && small(); allow delete: if allowed(); }
     match /heartbeats/{id}  { allow read: if allowed(); allow create, update: if allowed() && small(); allow delete: if allowed(); }
     match /clocks/{id}      { allow read: if allowed(); allow create, update: if allowed() && small(); allow delete: if allowed(); }
