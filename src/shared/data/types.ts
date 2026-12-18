@@ -444,6 +444,26 @@ export type DeviceAction =
   | { action: 'remove'; uid: string }
   | { action: 'setManager'; uid: string; manager: boolean };
 
+/**
+ * A table reservation taken over the phone by staff (front and manager apps; the kitchen never loads it).
+ * Only what the owner asked for: who, how many, their phone, and when.
+ */
+export interface Reservation {
+  name: string;
+  phone: string;
+  /** Number of guests, 1 or more. */
+  people: number;
+  /** Date and time of the reservation (ms). */
+  dueAt: number;
+  /** 'booked' until the guests come in (Arrived) or call it off (Cancelled). Never deleted. */
+  status: 'booked' | 'arrived' | 'cancelled';
+  /** The due time someone stopped the front app's chime for, so every front device goes quiet.
+   *  A new time brings the chime back. */
+  frontAckFor?: number | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
 /** When a screen last reported in, and which code it runs. */
 export interface Heartbeat {
   lastSeen: number;
@@ -473,6 +493,8 @@ export interface Collections {
   orderAmounts: OrderAmount;
   /** Catering price estimates (front and manager apps). Never read it from the kitchen. */
   estimates: CateringEstimate;
+  /** Table reservations (front and manager apps). Never read it from the kitchen. */
+  reservations: Reservation;
   /** Single documents: use useSingleton / saveSingleton rather than this collection directly. */
   singletons: Singletons[SingletonId];
   staffWeeks: StaffWeek;
