@@ -453,7 +453,7 @@ export function AlertsCard() {
     <div className="c-alerts" data-testid="alerts">
       {state === 'off' && (
         <>
-          <p>Get {what}.</p>
+          <p>Get {front ? what : 'a phone alert 1 hour before each order'}.</p>
           <button
             className="t-btn primary"
             disabled={busy}
