@@ -1,11 +1,13 @@
-// Front app only: 30 minutes before a reservation, a soft chime and a banner at the top of every tab,
-// so the front staff get the table ready. "Got it" stops it on every front device.
-import { useEffect, useRef, useState } from 'react';
+// Front app only: 30 minutes before a reservation, a bell rings over and over and a big card covers the
+// screen on every tab, so the front staff get the table ready. "Got it" stops it on every front device.
+// The screen is kept awake while the front app is open, so it can ring. With the app closed, the phone
+// alert (server, 30 minutes before) is what reaches them.
+import { useEffect, useState } from 'react';
 import { store, useNow } from '@shared/data';
 import { timeLabel } from '../catering/orders';
 import { useReservations, type Res } from './data';
-import { chimeSoundOn, onChimeSound, playChime, wakeChime } from './chime';
-import { CHIME_EVERY_MS, dueChimes, peopleText, untilText } from './reservations';
+import { chimeSoundOn, onChimeSound, startChime, stopChime, wakeChime } from './chime';
+import { dueChimes, peopleText, untilText } from './reservations';
 import './reservations.css';
 
 /** Sound is on (the browser lets the chime play). Off until the screen is touched once. */
@@ -30,42 +32,74 @@ export function ReservationChime() {
       window.removeEventListener('keydown', wakeChime, true);
     };
   }, []);
+  useWakeLock();
   const list = useReservations();
   const now = useNow(15_000);
   const due = list ? dueChimes(list, now) : [];
-  const key = due.map((r) => r.id + ':' + r.dueAt).join(',');
 
-  // Chime when a reminder comes up (or another joins it), then again every few minutes until "Got it".
-  const last = useRef<{ key: string; at: number }>({ key: '', at: 0 });
+  // Rings over and over, without stopping, until someone taps "Got it" (or marks them arrived).
+  const ringing = due.length > 0;
   useEffect(() => {
-    if (!key) {
-      last.current = { key: '', at: 0 };
-      return;
-    }
-    const added = key.split(',').some((k) => !last.current.key.split(',').includes(k));
-    if (added || now - last.current.at >= CHIME_EVERY_MS) {
-      playChime();
-      last.current = { key, at: now };
-    } else last.current.key = key;
-  }, [key, now]);
+    if (!ringing) return;
+    startChime();
+    return stopChime;
+  }, [ringing]);
 
   if (due.length === 0) return null;
-  const gotIt = () => due.forEach((r: Res) => store.updateDoc('reservations', r.id, { frontAckFor: r.dueAt, updatedAt: store.now() }).catch(() => {}));
+  const gotIt = () => {
+    stopChime();
+    due.forEach((r: Res) => store.updateDoc('reservations', r.id, { frontAckFor: r.dueAt, updatedAt: store.now() }).catch(() => {}));
+  };
   return (
-    <div className="r-remind" role="alert" data-testid="reservation-reminder">
+    <div className="r-remind" role="alertdialog" aria-label="Reservation coming up" data-testid="reservation-reminder">
       <div className="r-remind-in">
-        <span className="r-bell" aria-hidden="true">🔔</span>
+        <p className="r-remind-title">
+          <span aria-hidden="true">🔔 </span>
+          {due.length > 1 ? `${due.length} reservations coming up` : `Reservation ${untilText(due[0].dueAt, now)}`}
+        </p>
         <ul className="r-remind-list">
           {due.map((r) => (
             <li key={r.id}>
-              <b>{r.name}</b>, {peopleText(r.people)}, {timeLabel(r.dueAt)} <span className="r-remind-when">({untilText(r.dueAt, now)})</span>
+              <b>{r.name}</b>
+              <span>
+                {peopleText(r.people)} · {timeLabel(r.dueAt)}
+                {due.length > 1 && <span className="r-remind-when"> ({untilText(r.dueAt, now)})</span>}
+              </span>
             </li>
           ))}
         </ul>
-        <button type="button" className="t-btn accent r-remind-btn" onClick={gotIt}>
+        <button type="button" className="t-btn accent block r-remind-btn" onClick={gotIt}>
           Got it
         </button>
       </div>
     </div>
   );
+}
+
+/** Keeps the screen on while the front app is open (where the browser allows it), so it can ring. */
+function useWakeLock(): void {
+  useEffect(() => {
+    type Lock = { release: () => Promise<void> };
+    const wl = (navigator as unknown as { wakeLock?: { request: (t: 'screen') => Promise<Lock> } }).wakeLock;
+    if (!wl) return;
+    let lock: Lock | null = null;
+    let alive = true;
+    const take = () => {
+      if (document.visibilityState !== 'visible') return;
+      wl.request('screen').then(
+        (l) => {
+          if (alive) lock = l;
+          else l.release().catch(() => {});
+        },
+        () => {},
+      );
+    };
+    take();
+    document.addEventListener('visibilitychange', take); // the lock goes when the app is hidden; take it back
+    return () => {
+      alive = false;
+      document.removeEventListener('visibilitychange', take);
+      lock?.release().catch(() => {});
+    };
+  }, []);
 }

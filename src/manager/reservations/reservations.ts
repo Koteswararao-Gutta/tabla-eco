@@ -8,10 +8,8 @@ const MIN = 60_000;
 
 /** The front app chimes this long before a reservation. */
 export const CHIME_BEFORE_MS = 30 * MIN;
-/** Once the guests are this late, the reminder goes away by itself. */
-export const CHIME_LATE_MS = 15 * MIN;
-/** While a reminder waits, the soft chime plays again this often until someone taps "Got it". */
-export const CHIME_EVERY_MS = 3 * MIN;
+/** It rings until someone taps "Got it"; only once the guests are this late does it stop by itself. */
+export const CHIME_LATE_MS = 60 * MIN;
 
 export const NAME_MAX = 200;
 export const PHONE_MAX = 40;
@@ -39,7 +37,7 @@ export function past<T extends R>(list: T[], now: number): T[] {
   return list.filter((r) => r.status === 'cancelled' || r.dueAt < today).sort((a, b) => b.dueAt - a.dueAt);
 }
 
-/** Reservations the front app should chime for now: booked, within 30 minutes (or up to 15 minutes late),
+/** Reservations the front app should chime for now: booked, within 30 minutes (or up to an hour late),
  *  and nobody tapped "Got it" for this time yet. Soonest first. */
 export function dueChimes<T extends R>(list: readonly T[], now: number): T[] {
   return list

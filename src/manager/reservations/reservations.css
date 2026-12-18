@@ -3,11 +3,13 @@
 .r-people { font-weight: 650; color: var(--ink); }
 .r-sound { width: 100%; margin-bottom: 12px; border-style: dashed; color: var(--accent); }
 
-/* The front app's 30-minute reminder: a calm banner at the top of every tab (no flashing, unlike the kitchen). */
-.r-remind { position: fixed; top: 0; left: 0; right: 0; z-index: 40; display: flex; justify-content: center; padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px; pointer-events: none; }
-.r-remind-in { pointer-events: auto; width: 100%; max-width: 536px; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: var(--radius); background: var(--accent-soft); border: 1px solid var(--accent); box-shadow: var(--shadow); }
-.r-bell { flex: none; font-size: 1.3rem; }
-.r-remind-list { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; line-height: 1.35; }
-.r-remind-when { color: var(--muted); white-space: nowrap; }
-.r-remind-btn { flex: none; }
-body:has(.r-remind) .t-page { padding-top: 96px; }
+/* The front app's 30-minute reminder: a big card over every tab, hard to miss (no flashing, unlike the kitchen). */
+.r-remind { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.45); }
+.r-remind-in { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 16px; padding: 24px 20px 20px; border-radius: var(--radius); background: var(--bg); border: 3px solid var(--accent); box-shadow: var(--shadow); text-align: center; }
+.r-remind-title { margin: 0; font-size: 1.5rem; font-weight: 750; color: var(--accent); }
+.r-remind-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; overflow-wrap: anywhere; max-height: 50vh; overflow-y: auto; }
+.r-remind-list li { display: flex; flex-direction: column; gap: 2px; }
+.r-remind-list b { font-size: 1.6rem; }
+.r-remind-list span { font-size: 1.2rem; font-weight: 600; }
+.r-remind-when { color: var(--muted); }
+.r-remind-btn { min-height: 56px; font-size: 1.15rem; }

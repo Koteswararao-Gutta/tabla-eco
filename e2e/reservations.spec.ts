@@ -50,14 +50,14 @@ test('front staff take a reservation; the front app chimes 30 minutes before, th
   await expect(manager.getByRole('region', { name: 'Today' })).toContainText('Sharma');
   await manager.screenshot({ path: `${SHOTS}/reservations-manager.png` });
 
-  // 7:05 PM: 25 minutes to go. The front app shows the reminder on every tab (and chimes); the manager app doesn't.
+  // 7:05 PM: 25 minutes to go. The front app shows a big reminder on every tab (and rings); the manager app doesn't.
+  await front.getByRole('link', { name: 'Catering' }).click();
   await front.clock.setSystemTime(new Date('2026-12-18T19:05:00-07:00'));
   await front.clock.runFor(16_000);
   const remind = front.getByTestId('reservation-reminder');
-  await expect(remind).toContainText('Sharma, 6 people, 7:30 PM');
-  await front.screenshot({ path: `${SHOTS}/reservations-front-reminder.png` });
-  await front.getByRole('link', { name: 'Catering' }).click();
-  await expect(remind).toBeVisible();
+  await expect(remind).toContainText('Reservation in 25 min');
+  await expect(remind).toContainText('Sharma');
+  await expect(remind).toContainText('6 people · 7:30 PM');
   await front.screenshot({ path: `${SHOTS}/reservations-front-reminder-catering.png` });
   await expect(manager.getByTestId('reservation-reminder')).toHaveCount(0);
 

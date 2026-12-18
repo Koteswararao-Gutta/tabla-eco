@@ -5,6 +5,7 @@ import { Field, PageHeader, Sheet, useSheetClose } from '@shared/ui';
 import { newId, store, useNow, type Reservation } from '@shared/data';
 import { dayLabel, dayStart, fromInputs, telHref, timeLabel } from '../catering/orders';
 import { useAppMode } from '../mode';
+import { AlertsCard } from '../catering';
 import { useReservations, type Res } from './data';
 import { useChimeSound } from './Chime';
 import { emptyResForm, formFrom, NAME_MAX, past, peopleText, PHONE_MAX, resFields, untilText, upcoming, validateRes, type ResErrors, type ResForm } from './reservations';
@@ -58,6 +59,8 @@ export default function Reservations() {
           Tap here to turn on the reminder sound
         </button>
       )}
+      {/* Front app: a phone alert 30 minutes before reaches the staff even with the app closed. */}
+      {front && <AlertsCard />}
       {groups && (
         <div className="t-stack">
           {count === 0 && (

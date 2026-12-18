@@ -22,6 +22,7 @@ import { editAlertFor, kitchenEdit } from './edits.js';
 import { kitchenCheck } from './kitchenWatch.js';
 import { checkRequest, LIMIT_REACHED, menuNames, readError, readOrderPhoto, takeDailyRead, UNREADABLE, UNREADABLE_TEXT } from './readOrder.js';
 import { alertFor, chunks, deadTokens, onRing, planReminder, sendShouldRetry, shouldSchedule, TIME_ZONE } from './reminders.js';
+import { isBooked, onResRing, planResReminder, resAlertFor, shouldScheduleRes } from './reservations.js';
 import { restaurantDay, SUMMARY_WINDOW_MS, summaryFor, todaysOrders } from './summary.js';
 import { MAX_PHOTO_BYTES, MENU_LINK, nextStatus, PHOTO_TYPES, photoUrlFor, readReport } from './toastMenu.js';
 
@@ -129,6 +130,45 @@ export const orderReminder = onTaskDispatched(
     logger.error(`orderReminder: the 1-hour reminder for order ${orderId} reached no phone (${result.failed} failed)`);
     // The failure may pass (not just phones that are gone): throw, so Cloud Tasks tries again.
     if (sendShouldRetry(result)) throw new Error(`reminder for order ${orderId}: no phone got it (${result.failed} failed), trying again`);
+  },
+);
+
+// ---------- 30-minute reservation alerts (front app only) ----------
+
+async function scheduleResReminder(id, r) {
+  const plan = planResReminder(id, r, Date.now());
+  if (!plan) return;
+  try {
+    await getFunctions().taskQueue('reservationReminder').enqueue({ id, dueAt: plan.dueAt }, { scheduleTime: new Date(plan.at), id: plan.id });
+  } catch (e) {
+    if (e?.code !== 'functions/task-already-exists') throw e;
+  }
+}
+
+/** Every time a reservation is saved: set its alarm (arrived, cancelled or moved ones are checked when it rings). */
+export const reservationSaved = onDocumentWritten({ document: 'reservations/{id}', maxInstances: 3, retry: true }, async (event) => {
+  const after = event.data?.after?.data() ?? null;
+  const before = event.data?.before?.data() ?? null;
+  if (Date.now() - Date.parse(event.time) > RETRY_FOR_MS) return void logger.error(`reservationSaved: gave up on ${event.params.id}`);
+  if (shouldScheduleRes(before, after)) await scheduleResReminder(event.params.id, after);
+});
+
+/** The alarm: re-reads the reservation and alerts the front app's phones and tablets (never the manager's). */
+export const reservationReminder = onTaskDispatched(
+  { retryConfig: { maxAttempts: 3, minBackoffSeconds: 30 }, rateLimits: { maxConcurrentDispatches: 3 }, maxInstances: 3 },
+  async (req) => {
+    const { id, dueAt } = req.data ?? {};
+    if (typeof id !== 'string' || typeof dueAt !== 'number') return;
+    const snap = await getFirestore().doc(`reservations/${id}`).get();
+    const r = snap.exists ? snap.data() : null;
+    const now = Date.now();
+    const what = onResRing(r, { dueAt }, now);
+    if (what === 'later') return scheduleResReminder(id, r);
+    if (what === 'skip' || !isBooked(r)) return;
+    const result = await sendToAllDevices(resAlertFor(r, now), `res-${id}`, 'high', { frontOnly: true });
+    if (result.sent > 0) return void (await snap.ref.update({ remindedFor: dueAt }));
+    logger.error(`reservationReminder: the 30-minute alert for ${id} reached no front device (${result.failed} failed)`);
+    if (sendShouldRetry(result)) throw new Error(`reservation ${id}: no front device got it, trying again`);
   },
 );
 
@@ -332,8 +372,9 @@ export const boardAlert = onCall({ memory: '256MiB', timeoutSeconds: 30, maxInst
 /** Sends one alert to every phone that turned alerts on, 500 at a time, and forgets phones that are gone.
  *  managersOnly: skips phones whose alerts were turned on in the front app (addresses saved before the app was
  *  recorded count as manager, so no manager loses an alert; each phone records it the next time it opens Catering).
+ *  frontOnly: only phones whose alerts were turned on in the front app (reservation alerts).
  *  Returns { sent, failed, removed }: how many got it, how many didn't, and how many of those were gone for good. */
-async function sendToAllDevices(alert, tag, urgency = 'normal', { managersOnly = false } = {}) {
+async function sendToAllDevices(alert, tag, urgency = 'normal', { managersOnly = false, frontOnly = false } = {}) {
   // Once per address: a phone that turned alerts on before addresses moved to their own secret id has two docs
   // with the same address, and must still get each alert once.
   const seen = new Set();
@@ -341,6 +382,7 @@ async function sendToAllDevices(alert, tag, urgency = 'normal', { managersOnly =
     const token = d.get('token');
     if (typeof token !== 'string' || seen.has(token)) return false;
     if (managersOnly && d.get('app') === 'front') return false;
+    if (frontOnly && d.get('app') !== 'front') return false; // reservations ring only on the front app
     seen.add(token);
     return true;
   });

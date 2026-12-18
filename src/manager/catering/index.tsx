@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Field, PageHeader, Segmented, Sheet, useSheetClose } from '@shared/ui';
 import { ZelleButton } from './Zelle';
+import { useAppMode } from '../mode';
 import { recentSince, removeItems, store, useCollection, useDoc, useNow, useSingleton, type AlertState, type CateringOrder, type EditedBy, type OrderEdit, type OrderLine, type PayMethod, type ScannedOrder, type WithId } from '@shared/data';
 import {
   amountError, amountInput, amountLabel, dayLabel, dayStart, describeChanges, parseAmount, EDITED_BY_LABEL, emptyForm, formFromOrder, formFromScan, fromInputs, groupOpen, history, NAME_MAX, orderFields, sameDayOrders, shareText, telHref, timeLabel, validate, whatsappHref, withEdit,
@@ -422,7 +423,10 @@ export function ItemList({ lines, className, showChecks }: { lines: OrderLine[];
 const inAndroidApp = () => typeof navigator !== 'undefined' && /; wv\)|TablaScreen\//.test(navigator.userAgent);
 
 /** Offers the 1-hour phone alerts on this device, or says why it can't. Shown again whenever alerts stop working. */
-function AlertsCard() {
+/** "Turn on alerts" for this phone. Also on the front app's Reservations tab. */
+export function AlertsCard() {
+  const front = useAppMode() === 'front';
+  const what = front ? 'an alert 1 hour before each catering order and 30 minutes before each reservation' : 'an alert 1 hour before each order';
   const [state, setState] = useState<AlertState | null>(null);
   const [busy, setBusy] = useState(false);
   // The "alerts are on" line shows only right after turning them on here, not every time the app opens.
@@ -444,12 +448,12 @@ function AlertsCard() {
         <p>This app can’t show phone alerts. To get them, open the same link in Chrome and tap “Turn on alerts” there.</p>
       </div>
     ) : null;
-  if (state === 'on') return justOn ? <p className="c-alerts-on" data-testid="alerts">✓ This phone gets an alert 1 hour before each order.</p> : null;
+  if (state === 'on') return justOn ? <p className="c-alerts-on" data-testid="alerts">✓ This phone gets {what}.</p> : null;
   return (
     <div className="c-alerts" data-testid="alerts">
       {state === 'off' && (
         <>
-          <p>Get a phone alert 1 hour before each order.</p>
+          <p>Get {front ? what : 'a phone alert 1 hour before each order'}.</p>
           <button
             className="t-btn primary"
             disabled={busy}
@@ -476,7 +480,7 @@ function AlertsCard() {
       )}
       {state === 'blocked' && (
         <>
-          <p>Alerts are blocked on this phone, so it won’t get the 1-hour alerts.</p>
+          <p>Alerts are blocked on this phone, so it won’t get alerts.</p>
           <p>To fix it in Chrome: tap ⋮ › Settings › Site settings › Notifications, allow this site, then open the app again. On a Home Screen app: phone Settings › Notifications › this app › Allow.</p>
         </>
       )}

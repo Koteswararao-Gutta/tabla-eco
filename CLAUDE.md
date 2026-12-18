@@ -15,7 +15,7 @@ One web app (Vite + React + TypeScript), hash routes:
 | `#/tv/5` | Music TV: YouTube playlist + catering clip between songs | `src/tv-music/` (agent 3) |
 | `#/manager/catering`, `#/kitchen` | Catering orders; kitchen tablet with PIN | `src/manager/catering/`, `src/kitchen/` (agent 4) |
 | `#/manager/staff` | Shift planner (port of `reference/shift-planner.html`) | `src/manager/staff/` (agent 5) |
-| `#/manager/reservations`, `#/front/reservations` | Phone reservations (name, phone, people, date, time). Front app only: soft chime + banner 30 min before | `src/manager/reservations/` |
+| `#/manager/reservations`, `#/front/reservations` | Phone reservations (name, phone, people, date, time). Front app only: 30 min before, a bell rings over and over with a big card until "Got it", plus a phone alert (functions/reservations.js) | `src/manager/reservations/` |
 | `#/front/catering` | Front app for front staff: the same Catering, plus Reservations. No Screens, no Staff, no ☰ | `src/manager/ManagerShell.tsx` (`mode="front"`, `src/manager/mode.tsx`) |
 
 Two links, one code base: `#/manager` (everything, no PIN) and `#/front` (front staff). The front app has its own page, `front/index.html` (link `…/tabla-eco/front/`), with its own manifest, icon and name written in, because iPhone Safari reads those once as a page loads; the root page sends any `#/front` link there. One service worker at the top folder serves both pages (`swUrl()` from `@shared/data`). Inside these apps build links with `useAppBase()` from `src/manager/mode.tsx`, never a hard-coded `/manager`; check `useAppMode() === 'front'` for anything that differs in the front app.

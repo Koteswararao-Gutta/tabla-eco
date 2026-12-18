@@ -29,12 +29,12 @@ describe('reservation lists', () => {
 });
 
 describe('the front chime', () => {
-  it('starts 30 minutes before and stops 15 minutes late', () => {
+  it('starts 30 minutes before and stops an hour late', () => {
     const x = r('a', '2026-12-18T19:00:00');
     expect(dueChimes([x], x.dueAt - CHIME_BEFORE_MS - 60_000)).toEqual([]);
     expect(dueChimes([x], x.dueAt - CHIME_BEFORE_MS)).toHaveLength(1);
-    expect(dueChimes([x], x.dueAt + 15 * 60_000)).toHaveLength(1);
-    expect(dueChimes([x], x.dueAt + 16 * 60_000)).toEqual([]);
+    expect(dueChimes([x], x.dueAt + 60 * 60_000)).toHaveLength(1);
+    expect(dueChimes([x], x.dueAt + 61 * 60_000)).toEqual([]);
   });
   it('stays quiet once someone tapped Got it, unless the time changes; never for arrived or cancelled', () => {
     const t = at('2026-12-18T19:00:00') - 10 * 60_000;
