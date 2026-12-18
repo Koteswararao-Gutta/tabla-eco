@@ -163,6 +163,8 @@ self.addEventListener('push', (event) => {
       tag: d.tag || 'tabla',
       renotify: true,
       requireInteraction: true,
+      // A long buzz too, so a phone in a pocket or on the counter gets noticed.
+      vibrate: [400, 150, 400, 150, 400],
       icon: './icon-192.png',
       data: { link: d.link || './#/manager/catering' },
     }),
@@ -188,7 +190,9 @@ async function linkFor(link) {
   } catch {
     /* no record: the alert's own link */
   }
-  return app === 'front' ? new URL('front/#/front/catering', self.registration.scope).href : link;
+  if (app !== 'front') return link;
+  // Reservation alerts open Reservations; everything else opens Catering.
+  return new URL(String(link).includes('/reservations') ? 'front/#/front/reservations' : 'front/#/front/catering', self.registration.scope).href;
 }
 
 self.addEventListener('notificationclick', (event) => {

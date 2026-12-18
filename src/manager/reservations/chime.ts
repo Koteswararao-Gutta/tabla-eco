@@ -1,5 +1,5 @@
-// The reservation reminder's soft chime: three gentle bell notes, made in the browser (no sound file).
-// Quiet on purpose, and nothing like the kitchen's siren, so guests at the counter barely notice it.
+// The reservation reminder's chime: bell notes made in the browser (no sound file). Loud enough for the front
+// staff to hear across the counter, but a pleasant bell, nothing like the kitchen's siren.
 
 let audio: AudioContext | null = null;
 
@@ -33,7 +33,7 @@ export function onChimeSound(cb: () => void): () => void {
 }
 
 /** Peak loudness of each note (1 is the maximum). */
-export const CHIME_VOLUME = 0.22;
+export const CHIME_VOLUME = 0.7;
 /** E5, G#5, B5: a soft rising major chord, played one note after another. */
 const NOTES = [659.25, 830.61, 987.77];
 
@@ -41,14 +41,28 @@ const NOTES = [659.25, 830.61, 987.77];
 let plays = 0;
 export const chimePlays = () => plays;
 
-/** Plays the chime once. */
+/** The Android app's volume switch (the Tabla app on a tablet): full volume while it rings, then back. */
+function setLoud(on: boolean): void {
+  try {
+    (window as unknown as { TablaAlarm?: { loud?: (on: boolean) => void } }).TablaAlarm?.loud?.(on);
+  } catch {
+    // not in the app: the device's own volume applies
+  }
+}
+
+/** One ring: the three notes up, twice. */
+const RING_S = 2 * NOTES.length * 0.3 + 1.6;
+
+/** Plays the chime once (the three notes twice, about 3.5 seconds). */
 export function playChime(): void {
   plays++;
   const ctx = audioContext();
   if (!ctx) return;
+  setLoud(true);
+  setTimeout(() => setLoud(false), RING_S * 1000 + 300);
   try {
-    NOTES.forEach((f, i) => {
-      const t = ctx.currentTime + 0.05 + i * 0.28;
+    [...NOTES, ...NOTES].forEach((f, i) => {
+      const t = ctx.currentTime + 0.05 + i * 0.3;
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       o.type = 'sine';
@@ -63,4 +77,26 @@ export function playChime(): void {
   } catch {
     // no sound: the banner still shows
   }
+}
+
+// ---------- ringing until someone taps "Got it" ----------
+
+/** A short pause between rings, so it rings over and over without blurring into one tone. */
+export const RING_GAP_MS = 1200;
+let timer: ReturnType<typeof setTimeout> | null = null;
+
+/** Rings over and over until stopChime (does nothing if already ringing). */
+export function startChime(): void {
+  if (timer) return;
+  const tick = () => {
+    playChime();
+    timer = setTimeout(tick, RING_S * 1000 + RING_GAP_MS);
+  };
+  tick();
+}
+
+export function stopChime(): void {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  setLoud(false);
 }
