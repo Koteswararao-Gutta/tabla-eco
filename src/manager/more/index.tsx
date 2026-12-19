@@ -1,5 +1,6 @@
 // Manager > More (☰): manager-only tools: Analytics, Export, Catering prices, Automatic extras and Devices. Only the manager app has this tab;
 // the front app (#/front) has no ☰.
+import { lazy } from 'react';
 import { Link, Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '@shared/ui';
 import Analytics from './Analytics';
@@ -8,11 +9,16 @@ import Extras from './Extras';
 import Export from './Export';
 import Devices from './Devices';
 import './more.css';
+import { LazyScreen } from '../../LazyScreen';
+
+// The shift planner loads only when opened.
+const Staff = lazy(() => import('../staff'));
 
 export default function More() {
   return (
     <Routes>
       <Route index element={<MoreHome />} />
+      <Route path="staff/*" element={<StaffPage />} />
       <Route path="analytics" element={<Analytics />} />
       {/* Old links (Payments for a day, Statistics for a week) open the same dates in Analytics. */}
       <Route path="payments" element={<OldLink kind="day" />} />
@@ -26,11 +32,32 @@ export default function More() {
   );
 }
 
+/** Staff (the shift planner) with a way back to More. */
+function StaffPage() {
+  return (
+    <>
+      <div className="mo-staff-back">
+        <Link className="mo-back" to="/manager/more">‹ More</Link>
+      </div>
+      <LazyScreen fallback={null}>
+        <Staff />
+      </LazyScreen>
+    </>
+  );
+}
+
 function MoreHome() {
   return (
     <main className="t-page">
       <PageHeader title="More" sub="Manager tools. The front app doesn't have these." />
       <div className="t-stack">
+        <Link className="t-card mo-link" to="staff" data-testid="staff">
+          <span>
+            <h2 className="mo-h2">Staff</h2>
+            <span className="mo-note">The shift planner: who works when, opening hours and the break.</span>
+          </span>
+          <span className="mo-chev" aria-hidden="true">›</span>
+        </Link>
         <Link className="t-card mo-link" to="analytics" data-testid="analytics">
           <span>
             <h2 className="mo-h2">Analytics</h2>

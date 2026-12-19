@@ -122,3 +122,6 @@
 .dv-text { margin: 0; }
 .dv-error { margin: 0; color: var(--bad); font-weight: 600; }
 .dv-code { font-size: 1.4rem; letter-spacing: 0.2em; }
+/* Staff: the back link sits above the shift planner */
+.mo-staff-back { max-width: 560px; margin: 0 auto; padding: 16px 16px 0; }
+.mo-staff-back .mo-back { margin: 0 0 0 -4px; }

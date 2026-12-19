@@ -8,7 +8,7 @@ import { useAppMode } from '../mode';
 import { AlertsCard } from '../catering';
 import { useReservations, type Res } from './data';
 import { useChimeSound } from './Chime';
-import { emptyResForm, formFrom, NAME_MAX, past, peopleText, PHONE_MAX, resFields, untilText, upcoming, validateRes, type ResErrors, type ResForm } from './reservations';
+import { CHIME_BEFORE_MS, emptyResForm, formFrom, NAME_MAX, past, peopleText, PHONE_MAX, resFields, untilText, upcoming, validateRes, type ResErrors, type ResForm } from './reservations';
 import '../catering/catering.css';
 import './reservations.css';
 
@@ -266,11 +266,14 @@ function ResFormView({ res, now, onSaved }: { res: Res | null; now: number; onSa
     const fields = resFields(f);
     const at = store.now();
     try {
+      // Booked (or moved) to a time less than 30 minutes away: the person saving it already knows, so the
+      // front app doesn't ring for it. Otherwise a new time brings the reminder back (frontAckFor no longer matches).
+      const known = fields.dueAt - at <= CHIME_BEFORE_MS ? fields.dueAt : null;
       if (res) {
-        // A new time brings the reminder back (frontAckFor no longer matches).
-        await store.updateDoc('reservations', res.id, { ...fields, updatedAt: at });
+        const moved = res.dueAt !== fields.dueAt;
+        await store.updateDoc('reservations', res.id, { ...fields, ...(moved ? { frontAckFor: known } : {}), updatedAt: at });
       } else {
-        await store.setDoc('reservations', newId(), { ...fields, status: 'booked', frontAckFor: null, createdAt: at, updatedAt: at });
+        await store.setDoc('reservations', newId(), { ...fields, status: 'booked', frontAckFor: known, createdAt: at, updatedAt: at });
       }
       formDirty = false;
       onSaved();

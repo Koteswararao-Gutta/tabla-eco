@@ -102,7 +102,8 @@ test('staff planner: seeded week, live staff sync, shifts saved, tab switching',
   // Unsaved settings survive a trip to another manager tab.
   await page.getByRole('link', { name: 'Screens' }).click();
   await expect(page.getByTestId('staff-planner')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Staff' }).click();
+  await page.getByRole('link', { name: 'More', exact: true }).click(); // Staff lives in ☰ More
+  await page.getByTestId('staff').click();
   await expect(page.locator('#savebar')).toBeVisible();
   await expect(page.locator('#minStaff')).toHaveValue('3');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -114,7 +115,8 @@ test('staff planner: seeded week, live staff sync, shifts saved, tab switching',
   // Switch to Screens and back: no errors, planner comes back.
   await page.getByRole('link', { name: 'Screens' }).click();
   await expect(page.getByTestId('staff-planner')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Staff' }).click();
+  await page.getByRole('link', { name: 'More', exact: true }).click(); // Staff lives in ☰ More
+  await page.getByTestId('staff').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Staff', exact: true })).toBeVisible();
   await expect(page.locator('#savepill')).toHaveText('Saved ✓');
   await expect(page.locator('.wlabel')).toContainText('This week');

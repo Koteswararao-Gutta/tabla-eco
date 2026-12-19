@@ -30,6 +30,8 @@ test('checks again when it rings', () => {
   assert.equal(onResRing({ ...r, dueAt: r.dueAt + H }, task, ring), 'skip');
   assert.equal(onResRing({ ...r, remindedFor: r.dueAt }, task, ring), 'skip');
   assert.equal(onResRing(r, task, r.dueAt - 2 * H), 'later');
+  assert.equal(onResRing({ ...r, frontAckFor: r.dueAt }, task, ring), 'skip'); // Got it, or booked < 30 min ahead
+  assert.equal(onResRing({ ...r, frontAckFor: r.dueAt - H }, task, ring), 'send'); // acknowledged an older time
 });
 
 test('the alert says who, how many and when', () => {

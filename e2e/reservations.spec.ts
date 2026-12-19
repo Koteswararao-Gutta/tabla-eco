@@ -86,3 +86,213 @@ test('the kitchen never shows reservations', async ({ context }) => {
   const page = await openScreen(context, '/kitchen');
   await expect(page.getByText('Reservations')).toHaveCount(0);
 });
+
+// ---------- the whole feature, step by step ----------
+
+const T = (hhmm: string, day = '2026-12-18') => new Date(`${day}T${hhmm}:00-07:00`);
+
+/** Counts the bell's notes on a page (every note is one oscillator start). */
+async function countNotes(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __notes: number };
+    w.__notes = 0;
+    const start = AudioScheduledSourceNode.prototype.start;
+    AudioScheduledSourceNode.prototype.start = function (...a: [number?]) {
+      w.__notes++;
+      return start.apply(this, a);
+    };
+  });
+}
+const notes = (page: Page) => page.evaluate(() => (window as unknown as { __notes: number }).__notes);
+
+async function frontAt(context: import('@playwright/test').BrowserContext, time: Date, path = '/front/reservations') {
+  const page = await context.newPage();
+  await countNotes(page);
+  await page.clock.install({ time });
+  await page.goto('/#' + path);
+  await page.mouse.click(5, 5); // the one tap browsers need before sound
+  return page;
+}
+
+test('form: checks every field, warns about a past time, edits keep the list right', async ({ context }) => {
+  const page = await frontAt(context, T('17:00'));
+  await page.getByRole('button', { name: '+ Reservation' }).click();
+  const form = page.getByRole('dialog', { name: 'New reservation' });
+  await form.getByLabel('Name').fill('Kumar');
+  await form.getByLabel('Number of people').fill('0');
+  await form.getByLabel('Phone').fill('555');
+  await form.getByLabel('Time').fill('16:00');
+  await expect(form.getByText('This time has already passed. Did you mean tomorrow?')).toBeVisible();
+  await form.getByRole('button', { name: 'Save reservation' }).click();
+  await expect(form.getByText('Enter a whole number, 1 or more.')).toBeVisible();
+  await expect(form.getByText('Check the phone number.')).toBeVisible();
+  // Letters never get into the people box.
+  await form.getByLabel('Number of people').fill('');
+  await form.getByLabel('Number of people').pressSequentially('4a');
+  await expect(form.getByLabel('Number of people')).toHaveValue('4');
+  await form.getByLabel('Phone').fill('(480) 555-0303');
+  await form.getByLabel('Time').fill('20:00');
+  await form.getByRole('button', { name: 'Save reservation' }).click();
+  await expect(form).toHaveCount(0);
+  const card = page.getByRole('region', { name: 'Today' }).getByTestId('reservation-card');
+  await expect(card).toContainText('8:00 PM');
+  await expect(card).toContainText('4 people');
+
+  // Closing a half-filled form asks first.
+  await page.getByRole('button', { name: '+ Reservation' }).click();
+  await page.getByRole('dialog', { name: 'New reservation' }).getByLabel('Name').fill('Half');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Discard' }).click();
+  await expect(page.getByRole('dialog', { name: 'New reservation' })).toHaveCount(0);
+  await expect(page.getByTestId('reservation-card')).toHaveCount(1);
+
+  // Edit: move it to tomorrow, 2 people. It moves to Tomorrow.
+  await card.click();
+  await page.getByRole('dialog', { name: 'Reservation' }).getByRole('button', { name: 'Edit' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit reservation' });
+  await expect(edit.getByLabel('Name')).toHaveValue('Kumar');
+  await edit.getByLabel('Number of people').fill('2');
+  await edit.getByLabel('Date').fill('2026-12-19');
+  await edit.getByRole('button', { name: 'Save changes' }).click();
+  await expect(edit).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Today' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Tomorrow' })).toContainText('2 people');
+  // The manager app sees the change.
+  const manager = await context.newPage();
+  await manager.goto('/#/manager/reservations');
+  await expect(manager.getByRole('link', { name: 'Reservations', exact: true })).toBeVisible();
+  await expect(manager.getByTestId('reservation-card')).toContainText('Kumar');
+});
+
+test('the bell rings over and over until Got it, on every front device, and survives a reload', async ({ context }) => {
+  const a = await frontAt(context, T('18:50'));
+  await a.getByRole('button', { name: '+ Reservation' }).click();
+  const form = a.getByRole('dialog', { name: 'New reservation' });
+  await form.getByLabel('Name').fill('Reddy');
+  await form.getByLabel('Number of people').fill('8');
+  await form.getByLabel('Phone').fill('480-555-0404');
+  await form.getByLabel('Time').fill('19:30');
+  await form.getByRole('button', { name: 'Save reservation' }).click();
+  // 40 minutes away: quiet.
+  await a.clock.runFor(20_000);
+  await expect(a.getByTestId('reservation-reminder')).toHaveCount(0);
+  expect(await notes(a)).toBe(0);
+
+  // 7:00 PM: 30 minutes to go. It rings, and keeps ringing.
+  await a.clock.setSystemTime(T('19:00'));
+  await a.clock.runFor(16_000);
+  await expect(a.getByTestId('reservation-reminder')).toContainText('Reservation in 30 min');
+  const first = await notes(a);
+  expect(first).toBeGreaterThan(0);
+  await a.clock.runFor(60_000);
+  const later = await notes(a);
+  expect(later).toBeGreaterThan(first + 30); // about 12 rings a minute, 6 notes each
+
+  // A second front device, and a reload of the first: both still show it.
+  const b = await frontAt(context, T('19:01'), '/front/catering');
+  await expect(b.getByTestId('reservation-reminder')).toContainText('Reddy');
+  await a.reload();
+  await expect(a.getByTestId('reservation-reminder')).toContainText('Reddy');
+  // The manager app never shows it.
+  const manager = await context.newPage();
+  await manager.clock.install({ time: T('19:01') });
+  await manager.goto('/#/manager/catering');
+  await expect(manager.getByRole('heading', { name: 'Catering' })).toBeVisible();
+  await expect(manager.getByTestId('reservation-reminder')).toHaveCount(0);
+
+  // Got it on device B stops both. No more notes after that.
+  await b.getByRole('button', { name: 'Got it' }).click();
+  await expect(b.getByTestId('reservation-reminder')).toHaveCount(0);
+  await expect(a.getByTestId('reservation-reminder')).toHaveCount(0);
+  const after = await notes(b);
+  await b.clock.runFor(30_000);
+  expect(await notes(b)).toBeLessThanOrEqual(after + 6); // at most the ring already playing finishes
+
+  // Moved to later (8:30 PM): it rings again 30 minutes before the new time.
+  await b.getByRole('link', { name: 'Reservations' }).click();
+  await b.getByTestId('reservation-card').click();
+  await b.getByRole('dialog', { name: 'Reservation' }).getByRole('button', { name: 'Edit' }).click();
+  await b.getByRole('dialog', { name: 'Edit reservation' }).getByLabel('Time').fill('20:30');
+  await b.getByRole('dialog', { name: 'Edit reservation' }).getByRole('button', { name: 'Save changes' }).click();
+  await b.clock.runFor(16_000);
+  await expect(b.getByTestId('reservation-reminder')).toHaveCount(0);
+  await b.clock.setSystemTime(T('20:00'));
+  await b.clock.runFor(16_000);
+  await expect(b.getByTestId('reservation-reminder')).toContainText('8:30 PM');
+
+  // "They arrived" stops it too (here the card is tapped away with Got it, then Arrived is marked).
+  await b.getByRole('button', { name: 'Got it' }).click();
+  await b.getByTestId('reservation-card').click();
+  await b.getByRole('button', { name: '✓ They arrived' }).click();
+  await expect(b.getByTestId('reservation-card')).toContainText('✓ Arrived');
+});
+
+test('a reservation taken for less than 30 minutes away does not ring (the person just booked it)', async ({ context }) => {
+  const page = await frontAt(context, T('19:00'));
+  await page.getByRole('button', { name: '+ Reservation' }).click();
+  const f = page.getByRole('dialog', { name: 'New reservation' });
+  await f.getByLabel('Name').fill('Walk-in call');
+  await f.getByLabel('Number of people').fill('2');
+  await f.getByLabel('Phone').fill('480-555-0606');
+  await f.getByLabel('Time').fill('19:15');
+  await f.getByRole('button', { name: 'Save reservation' }).click();
+  await page.clock.runFor(16_000);
+  await expect(page.getByTestId('reservation-card')).toContainText('in 15 min');
+  await expect(page.getByTestId('reservation-reminder')).toHaveCount(0);
+  expect(await notes(page)).toBe(0);
+});
+
+test('arrived, cancelled and long-past reservations never ring; Past lists them; Book it again', async ({ context }) => {
+  const page = await frontAt(context, T('11:00'));
+  const add = async (name: string, time: string) => {
+    await page.getByRole('button', { name: '+ Reservation' }).click();
+    const f = page.getByRole('dialog', { name: 'New reservation' });
+    await f.getByLabel('Name').fill(name);
+    await f.getByLabel('Number of people').fill('3');
+    await f.getByLabel('Phone').fill('480-555-0505');
+    await f.getByLabel('Time').fill(time);
+    await f.getByRole('button', { name: 'Save reservation' }).click();
+    await expect(f).toHaveCount(0);
+  };
+  await add('Arrives', '12:20');
+  await add('Cancels', '12:25');
+  await add('Both', '12:20');
+  await page.clock.setSystemTime(T('12:00'));
+  // Three at once: one card for both, still ringing.
+  await page.clock.runFor(16_000);
+  await expect(page.getByTestId('reservation-reminder')).toContainText('3 reservations coming up');
+  await page.screenshot({ path: `${SHOTS}/reservations-three-at-once.png` });
+  await page.getByRole('button', { name: 'Got it' }).click();
+
+  const open = (name: string) => page.getByRole('region', { name: 'Today' }).getByTestId('reservation-card').filter({ hasText: name }).click();
+  await open('Arrives');
+  await page.getByRole('button', { name: '✓ They arrived' }).click();
+  await open('Arrives');
+  await expect(page.getByRole('button', { name: 'Not arrived yet' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await open('Cancels');
+  await page.getByRole('button', { name: 'Cancel reservation' }).click();
+  await expect(page.getByRole('region', { name: 'Today' })).not.toContainText('Cancels');
+
+  // Past and cancelled.
+  await page.getByRole('button', { name: /Past and cancelled \(1\)/ }).click();
+  const pastList = page.getByRole('region', { name: 'Past and cancelled' });
+  await expect(pastList).toContainText('Cancels');
+  await pastList.getByTestId('reservation-card').click();
+  await page.getByRole('button', { name: 'Book it again' }).click();
+  await expect(page.getByRole('region', { name: 'Today' })).toContainText('Cancels');
+
+  // An hour and a bit after its time, a reservation nobody answered stops by itself.
+  await page.clock.setSystemTime(T('13:30'));
+  await page.clock.runFor(16_000);
+  await expect(page.getByTestId('reservation-reminder')).toHaveCount(0);
+  await page.screenshot({ path: `${SHOTS}/reservations-full-list.png` });
+});
+
+test('front app offers phone alerts on Reservations; the manager app does not', async ({ context }) => {
+  const front = await openScreen(context, '/front/reservations');
+  await expect(front.getByTestId('alerts')).toContainText('30 minutes before each reservation');
+  const manager = await openScreen(context, '/manager/reservations');
+  await expect(manager.getByRole('heading', { name: 'Reservations' })).toBeVisible();
+  await expect(manager.getByTestId('alerts')).toHaveCount(0);
+});
