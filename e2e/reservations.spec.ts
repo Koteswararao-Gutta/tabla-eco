@@ -186,7 +186,7 @@ test('the bell rings over and over until Got it, on every front device, and surv
   expect(first).toBeGreaterThan(0);
   await a.clock.runFor(60_000);
   const later = await notes(a);
-  expect(later).toBeGreaterThan(first + 30); // about 12 rings a minute, 6 notes each
+  expect(later).toBeGreaterThan(first + 50); // a ring every few seconds, several tones each
 
   // A second front device, and a reload of the first: both still show it.
   const b = await frontAt(context, T('19:01'), '/front/catering');
@@ -206,7 +206,7 @@ test('the bell rings over and over until Got it, on every front device, and surv
   await expect(a.getByTestId('reservation-reminder')).toHaveCount(0);
   const after = await notes(b);
   await b.clock.runFor(30_000);
-  expect(await notes(b)).toBeLessThanOrEqual(after + 6); // at most the ring already playing finishes
+  expect(await notes(b)).toBeLessThanOrEqual(after + 18); // at most the ring already playing finishes
 
   // Moved to later (8:30 PM): it rings again 30 minutes before the new time.
   await b.getByRole('link', { name: 'Reservations' }).click();
