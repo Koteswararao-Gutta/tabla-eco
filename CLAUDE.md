@@ -14,7 +14,7 @@ One web app (Vite + React + TypeScript), hash routes:
 | `#/manager/screens` | Manager: TV tiles, picture list per TV, + to add | `src/manager/screens/` (agent 2) |
 | `#/tv/5` | Music TV: YouTube playlist + catering clip between songs | `src/tv-music/` (agent 3) |
 | `#/manager/catering`, `#/kitchen` | Catering orders; kitchen tablet with PIN | `src/manager/catering/`, `src/kitchen/` (agent 4) |
-| `#/manager/staff` | Shift planner (port of `reference/shift-planner.html`) | `src/manager/staff/` (agent 5) |
+| `#/manager/more/staff` (old `#/manager/staff` redirects) | Shift planner (port of `reference/shift-planner.html`), in ☰ More (no tab) | `src/manager/staff/` (agent 5) |
 | `#/manager/reservations`, `#/front/reservations` | Phone reservations (name, phone, people, date, time). Front app only: 30 min before, a bell rings over and over with a big card until "Got it", plus a phone alert (functions/reservations.js) | `src/manager/reservations/` |
 | `#/front/catering` | Front app for front staff: the same Catering, plus Reservations. No Screens, no Staff, no ☰ | `src/manager/ManagerShell.tsx` (`mode="front"`, `src/manager/mode.tsx`) |
 

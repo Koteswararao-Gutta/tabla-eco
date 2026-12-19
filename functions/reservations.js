@@ -25,6 +25,8 @@ export function shouldScheduleRes(before, after) {
 export function onResRing(r, task, now) {
   if (!isBooked(r) || r.dueAt !== task.dueAt) return 'skip';
   if (r.remindedFor === task.dueAt || r.dueAt <= now) return 'skip';
+  // Already seen for this time: "Got it" in the front app, or booked less than 30 minutes ahead (the app marks it).
+  if (r.frontAckFor === task.dueAt) return 'skip';
   if (r.dueAt - now > RES_REMIND_MS + 5 * 60_000) return 'later';
   return 'send';
 }

@@ -44,10 +44,20 @@ test('manager app: every tab opens with no PIN', async ({ context }) => {
   await expect(page.getByTestId('view-only')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Add a picture between|Add a picture at the end|Picture 1: options/ }).first()).toBeVisible();
 
-  await page.getByRole('link', { name: 'Staff', exact: true }).click();
+  // Staff is in ☰ More, not a tab.
+  await expect(page.getByRole('link', { name: 'Staff', exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: 'More' }).click();
+  await page.getByTestId('staff').click();
+  await expect(page.getByTestId('staff-planner')).toBeVisible();
+  await expect(page).toHaveURL(/#\/manager\/more\/staff$/);
+  await page.screenshot({ path: `${SHOTS}/manager-staff-in-more.png` });
+  await page.getByRole('link', { name: '‹ More' }).click();
+  // An old Staff link still opens it.
+  await page.goto(page.url().replace(/#.*/, '#/manager/staff'));
+  await expect(page).toHaveURL(/#\/manager\/more\/staff$/);
   await expect(page.getByTestId('staff-planner')).toBeVisible();
 
-  await page.getByRole('link', { name: 'More' }).click();
+  await page.getByRole('link', { name: 'More', exact: true }).click();
   await expect(page.getByTestId('analytics')).toBeVisible();
   await expect(page.getByText('Manager PIN')).toHaveCount(0);
   await page.screenshot({ path: `${SHOTS}/manager-more.png` });
