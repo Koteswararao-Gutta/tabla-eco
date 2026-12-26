@@ -45,6 +45,12 @@
 .nt-marks i.v { width: 0.6pt; height: 0.3in; margin-left: -0.3pt; }
 .nt-marks i.h { height: 0.6pt; width: 0.28in; margin-top: -0.3pt; }
 
+.nt-marks i.dash { width: 0.06in; }
+
+/* Foldable: 2 across, 2 down; each is the tag with its upside-down copy above the fold. */
+.nt-page.fold .nt-grid { top: 1.5in; grid-auto-rows: 4in; }
+.nt-tent { display: grid; grid-template-rows: 2in 2in; }
+.nt-cell.back { transform: rotate(180deg); }
 
 /* One tag: 3.34in x 1.84in */
 .nt-tag {

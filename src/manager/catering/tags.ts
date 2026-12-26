@@ -16,6 +16,8 @@ export interface NameTag {
 }
 
 export const TAGS_PER_SHEET = 10;
+/** Foldable tags take twice the height (the tag and its copy for the back): 2 across, 2 down. */
+export const FOLD_TAGS_PER_SHEET = 4;
 export const TAG_SITE = 'tablausa.com/phoenix';
 
 const NON_VEG = [

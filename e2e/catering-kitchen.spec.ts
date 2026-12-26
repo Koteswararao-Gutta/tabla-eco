@@ -1087,6 +1087,20 @@ test('print name tags: one tag per dish, veg or non-veg, printed 10 to a letter 
   await sheet.getByRole('button', { name: 'Print 4 tags (1 sheet)' }).click();
   await expect.poll(() => manager.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
 
+  // Foldable: every tag twice, the upside-down copy right above it, touching at the fold.
+  await sheet.getByRole('button', { name: 'Print 4 foldable tags (1 sheet)' }).click();
+  await expect.poll(() => manager.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(2);
+  await manager.emulateMedia({ media: 'print' });
+  await expect(tags).toHaveCount(8);
+  const tent = manager.locator('.nt-tent').first();
+  const back = (await tent.locator('.nt-cell.back').boundingBox())!;
+  const front = (await tent.locator('.nt-cell:not(.back)').boundingBox())!;
+  expect(back.x).toBeCloseTo(front.x, 0);
+  expect(back.y + back.height).toBeCloseTo(front.y, 0);
+  expect(await tent.locator('.nt-name').allTextContents()).toEqual(['Chicken Dum Biryani', 'Chicken Dum Biryani']);
+  await manager.pdf({ path: `${SHOTS}/tags-foldable-computer.pdf`, printBackground: true, preferCSSPageSize: true });
+  await manager.emulateMedia({ media: 'screen' });
+
   // Close goes back to the order.
   await sheet.getByRole('button', { name: 'Close' }).click();
   await expect(manager.getByRole('dialog', { name: 'Order details' })).toBeVisible();
@@ -1133,6 +1147,17 @@ test('print name tags on a phone: makes a PDF of the sheets for the phone\'s Sha
   expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
   expect(pdf.toString('latin1')).toContain('/Count 1 ');
   if (process.env.SHOT_DIR) await download.saveAs(`${SHOTS}/manager-tags.pdf`);
+
+  // The foldable tags are their own PDF.
+  await sheet.getByRole('button', { name: 'Print 4 foldable tags (1 sheet)' }).click();
+  await expect(sheet.getByRole('status')).toContainText('The foldable PDF is ready');
+  await expect.poll(() => manager.evaluate(() => (window as unknown as { shared: { name: string }[] }).shared.map((f) => f.name))).toEqual([
+    expect.stringMatching(/^Tags Priya Sharma .+\.pdf$/),
+    expect.stringMatching(/^Foldable tags Priya Sharma .+\.pdf$/),
+  ]);
+  const [foldable] = await Promise.all([manager.waitForEvent('download'), sheet.getByRole('link', { name: 'Save PDF' }).click()]);
+  expect(readFileSync(await foldable.path()).toString('latin1')).toContain('/Count 1 ');
+  if (process.env.SHOT_DIR) await foldable.saveAs(`${SHOTS}/tags-foldable-phone.pdf`);
 
   // Changing a tag makes a new PDF on the next tap.
   await sheet.getByTestId('tag-row').nth(0).getByRole('textbox').fill('Chicken Biryani');
