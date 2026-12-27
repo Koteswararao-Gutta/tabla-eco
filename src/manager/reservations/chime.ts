@@ -1,11 +1,20 @@
-// The reservation reminder's chime: bell notes made in the browser (no sound file). Loud enough for the front
-// staff to hear across the counter, but a pleasant bell, nothing like the kitchen's siren.
+// The reservation reminder's sound: made in the browser (no sound file). A warm ding-dong the front staff hear
+// clearly, but calm, so customers don't take it for an alarm. Nothing like the kitchen's siren.
 
 let audio: AudioContext | null = null;
+/** Everything goes through this: a compressor and limiter keep the sound full and clear without crackling. */
+let out: AudioNode | null = null;
 
 function audioContext(): AudioContext | null {
   try {
     if (!audio) {
+      // iPhone and iPad: play like a music app, so the bell sounds even with the silent switch on (iOS 17+).
+      try {
+        const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+        if (session) session.type = 'playback';
+      } catch {
+        // older iOS: the silent switch mutes it
+      }
       const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       audio = new Ctx();
     }
@@ -32,10 +41,42 @@ export function onChimeSound(cb: () => void): () => void {
   return () => ctx.removeEventListener('statechange', cb);
 }
 
-/** Peak loudness of each note (1 is the maximum). */
-export const CHIME_VOLUME = 0.7;
-/** E5, G#5, B5: a soft rising major chord, played one note after another. */
-const NOTES = [659.25, 830.61, 987.77];
+/** A ring: notes ([start s, Hz]) and the overtones each note is made of ([times the note, level, fade s]).
+ *  Warm, mid-range sounds: clear to the staff, but nothing like an alarm. */
+type Sound = { notes: [number, number][]; ring: number; partials: [number, number, number][] };
+export const SOUNDS: Record<'doorbell' | 'marimba', Sound> = {
+  // Front-desk ding-dong: two warm bell notes, E5 then C5, with a bell's soft overtone.
+  doorbell: { notes: [[0, 659.25], [0.55, 523.25]], ring: 2.2, partials: [[1, 1, 1.8], [2.76, 0.35, 0.6], [5.4, 0.12, 0.25]] },
+  // Marimba: a short friendly tune, like a phone's gentle ringtone.
+  marimba: { notes: [[0, 523.25], [0.18, 659.25], [0.36, 783.99], [0.72, 659.25], [0.9, 783.99], [1.08, 1046.5]], ring: 2.0, partials: [[1, 1, 0.7], [4, 0.3, 0.12], [9.9, 0.08, 0.04]] },
+};
+/** The sound the front app plays (the owner's pick). */
+export const SOUND: Sound = SOUNDS.doorbell;
+
+/** The compressor + limiter output, made once. */
+function output(ctx: AudioContext): AudioNode {
+  if (out) return out;
+  try {
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -20;
+    comp.knee.value = 8;
+    comp.ratio.value = 8;
+    comp.attack.value = 0.003;
+    comp.release.value = 0.2;
+    const boost = ctx.createGain();
+    boost.gain.value = 1.8; // make up what the compressor takes off
+    // A soft limiter last: clear and full without crackling (peaks stay just under full scale).
+    const limit = ctx.createWaveShaper();
+    const curve = new Float32Array(1025);
+    for (let i = 0; i < curve.length; i++) curve[i] = (Math.tanh((i / 512 - 1) * 1.5) * 0.95) / Math.tanh(1.5);
+    limit.curve = curve;
+    comp.connect(boost).connect(limit).connect(ctx.destination);
+    out = comp;
+  } catch {
+    out = ctx.destination;
+  }
+  return out;
+}
 
 /** Times the chime played on this device (for tests). */
 let plays = 0;
@@ -50,10 +91,10 @@ function setLoud(on: boolean): void {
   }
 }
 
-/** One ring: the three notes up, twice. */
-const RING_S = 2 * NOTES.length * 0.3 + 1.6;
+/** One ring, in seconds. */
+const RING_S = SOUND.ring;
 
-/** Plays the chime once (the three notes twice, about 3.5 seconds). */
+/** Plays the sound once. */
 export function playChime(): void {
   plays++;
   const ctx = audioContext();
@@ -61,21 +102,25 @@ export function playChime(): void {
   setLoud(true);
   setTimeout(() => setLoud(false), RING_S * 1000 + 300);
   try {
-    [...NOTES, ...NOTES].forEach((f, i) => {
-      const t = ctx.currentTime + 0.05 + i * 0.3;
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = 'sine';
-      o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(CHIME_VOLUME, t + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6); // a bell's slow fade
-      o.connect(g).connect(ctx.destination);
-      o.start(t);
-      o.stop(t + 1.65);
-    });
+    const dest = output(ctx);
+    const t0 = ctx.currentTime + 0.05;
+    for (const [at, f] of SOUND.notes) {
+      for (const [mul, level, fade] of SOUND.partials) {
+        const t = t0 + at;
+        const o = ctx.createOscillator();
+        o.type = 'sine';
+        o.frequency.value = f * mul;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(level, t + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + fade);
+        o.connect(g).connect(dest);
+        o.start(t);
+        o.stop(t + fade + 0.02);
+      }
+    }
   } catch {
-    // no sound: the banner still shows
+    // no sound: the card still shows
   }
 }
 
