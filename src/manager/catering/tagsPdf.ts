@@ -57,7 +57,7 @@ async function drawPage(page: HTMLElement): Promise<HTMLCanvasElement> {
     ctx.fillRect(b.x, b.y, b.w, b.h);
   }
 
-  for (const cell of page.querySelectorAll<HTMLElement>('.nt-cell')) {
+  for (const cell of page.querySelectorAll<HTMLElement>('.nt-cell:not(.back)')) {
     const c = box(cell);
     ctx.fillStyle = getComputedStyle(cell).backgroundColor;
     ctx.fillRect(c.x, c.y, c.w, c.h);
@@ -101,6 +101,19 @@ async function drawPage(page: HTMLElement): Promise<HTMLCanvasElement> {
   }
 
   drawText(ctx, page, origin);
+
+  // Foldable tags: the back is the finished tag below it, turned upside down.
+  for (const back of page.querySelectorAll<HTMLElement>('.nt-cell.back')) {
+    const front = back.nextElementSibling;
+    if (!front) continue;
+    const f = box(front);
+    const b = box(back);
+    ctx.save();
+    ctx.translate(b.x + b.w, b.y + b.h);
+    ctx.rotate(Math.PI);
+    ctx.drawImage(canvas, f.x * scale, f.y * scale, f.w * scale, f.h * scale, 0, 0, b.w, b.h);
+    ctx.restore();
+  }
   return canvas;
 }
 
@@ -110,7 +123,7 @@ function drawText(ctx: CanvasRenderingContext2D, page: HTMLElement, origin: DOMR
   const range = document.createRange();
   for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
     const el = node.parentElement;
-    if (!el || !node.data.trim()) continue;
+    if (!el || !node.data.trim() || el.closest('.nt-cell.back')) continue; // the back is copied from the front
     const s = getComputedStyle(el);
     ctx.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
     ctx.fillStyle = s.color;

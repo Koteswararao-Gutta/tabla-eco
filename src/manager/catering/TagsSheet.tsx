@@ -1,10 +1,11 @@
 // "Print tags" for one catering order: a name tag per dish, printed on plain letter paper
-// (10 per sheet, cut along the marks). Used by the manager Catering tab and the kitchen tablet.
+// (10 per sheet, cut along the marks), or foldable: each tag with its copy joined to it, 4 per sheet, so it
+// folds in half and stands on the table without a holder. Used by the manager Catering tab and the kitchen tablet.
 import { forwardRef, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { LOGO_URL as logo, Segmented, Sheet } from '@shared/ui';
 import { useDoc, useSingleton, type CateringOrder } from '@shared/data';
-import { DIET_LABEL, nameSize, sheets, tagsForOrder, TAG_SITE, tooLong, type Diet, type NameTag } from './tags';
+import { DIET_LABEL, FOLD_TAGS_PER_SHEET, nameSize, sheets, tagsForOrder, TAG_SITE, tooLong, type Diet, type NameTag } from './tags';
 import { printsAsPdf, tagsPdf } from './tagsPdf';
 import './tags.css';
 
@@ -29,7 +30,9 @@ export function TagsSheet({ order, onClose }: { order: Order; now?: number; onCl
   const [printing, setPrinting] = useState(false);
   // Phones print through a PDF: made on the first tap, then handed to the phone's Share or saved.
   const [asPdf] = useState(printsAsPdf);
-  const [pdf, setPdf] = useState<{ file: File; url: string } | null>(null);
+  const [pdf, setPdf] = useState<{ file: File; url: string; fold: boolean } | null>(null);
+  // Which sheets are laid out for printing: the flat tags or the foldable ones.
+  const [fold, setFold] = useState(false);
   const [pdfError, setPdfError] = useState(false);
   const pagesRef = useRef<HTMLDivElement>(null);
   useEffect(() => () => void (pdf && URL.revokeObjectURL(pdf.url)), [pdf]);
@@ -51,7 +54,8 @@ export function TagsSheet({ order, onClose }: { order: Order; now?: number; onCl
 
   const list = tags ?? [];
   const ready = list.filter((t) => t.name.trim());
-  const pages = sheets(ready);
+  const flatPages = sheets(ready);
+  const foldPages = sheets(ready, FOLD_TAGS_PER_SHEET);
 
   // Any change to the tags makes a new PDF next time.
   const edit = (next: NameTag[]) => {
@@ -61,16 +65,23 @@ export function TagsSheet({ order, onClose }: { order: Order; now?: number; onCl
   const change = (i: number, patch: Partial<NameTag>) => edit(list.map((t, j) => (j === i ? { ...t, ...patch } : t)));
   const remove = (i: number) => edit(list.filter((_, j) => j !== i));
   const add = () => edit([...list, { name: '', sub: '', diet: 'veg' }]);
-  const job = `Tags ${order.customerName} ${shortDate(order.dueAt)}`;
+  const jobName = (folded: boolean) => `${folded ? 'Foldable tags' : 'Tags'} ${order.customerName} ${shortDate(order.dueAt)}`;
 
-  const makePdf = async () => {
-    setPrinting(true);
-    setPdfError(false);
+  /** Lays out the flat or foldable sheets now, so they are on the page before it is printed or drawn. */
+  const start = (folded: boolean) =>
+    flushSync(() => {
+      setFold(folded);
+      setPrinting(true);
+      setPdfError(false);
+    });
+
+  const makePdf = async (folded: boolean) => {
+    start(folded);
     try {
       await readyToPrint();
       if (!pagesRef.current) return;
-      const file = await tagsPdf(pagesRef.current, `${job.replace(/[\\/:*?"<>|]+/g, ' ').trim()}.pdf`);
-      setPdf({ file, url: URL.createObjectURL(file) });
+      const file = await tagsPdf(pagesRef.current, `${jobName(folded).replace(/[\\/:*?"<>|]+/g, ' ').trim()}.pdf`);
+      setPdf({ file, url: URL.createObjectURL(file), fold: folded });
       await sharePdf(file); // straight to the phone's Share sheet when the phone allows it
     } catch {
       setPdfError(true);
@@ -79,8 +90,9 @@ export function TagsSheet({ order, onClose }: { order: Order; now?: number; onCl
     }
   };
 
-  const print = async () => {
-    setPrinting(true);
+  const print = async (folded: boolean) => {
+    start(folded);
+    const job = jobName(folded);
     try {
       await readyToPrint();
       if (window.TablaPrint?.print) window.TablaPrint.print(job);
@@ -93,6 +105,25 @@ export function TagsSheet({ order, onClose }: { order: Order; now?: number; onCl
     } finally {
       setPrinting(false);
     }
+  };
+
+  const printButton = (folded: boolean) => {
+    const n = (folded ? foldPages : flatPages).length;
+    const kind = folded ? 'foldable ' : '';
+    return (
+      <button
+        type="button"
+        className={'t-btn block' + (folded || pdf ? '' : ' primary')}
+        disabled={!ready.length || printing}
+        onClick={() => void (asPdf ? makePdf : print)(folded)}
+      >
+        {printing && asPdf && fold === folded
+          ? 'Making the PDF…'
+          : ready.length
+            ? `Print ${ready.length} ${kind}${ready.length === 1 ? 'tag' : 'tags'} (${n} ${n === 1 ? 'sheet' : 'sheets'})`
+            : `Print ${kind}tags`}
+      </button>
+    );
   };
 
   return (
@@ -137,10 +168,10 @@ export function TagsSheet({ order, onClose }: { order: Order; now?: number; onCl
       <button type="button" className="t-btn block" onClick={add}>
         + Add a tag
       </button>
-      {asPdf && pdf ? (
+      {asPdf && pdf && (
         <>
           <p className="nt-pdf-note" role="status">
-            The PDF is ready. Share it to print (choose Print or your printer's app), or save it and print from Files.
+            {pdf.fold ? 'The foldable PDF' : 'The PDF'} is ready. Share it to print (choose Print or your printer's app), or save it and print from Files.
           </p>
           {canShare(pdf.file) && (
             <button type="button" className="t-btn primary block" onClick={() => void sharePdf(pdf.file)}>
@@ -151,20 +182,15 @@ export function TagsSheet({ order, onClose }: { order: Order; now?: number; onCl
             Save PDF
           </a>
         </>
-      ) : (
-        <button type="button" className="t-btn primary block" disabled={!ready.length || printing} onClick={asPdf ? makePdf : print}>
-          {printing && asPdf
-            ? 'Making the PDF…'
-            : ready.length
-              ? `Print ${ready.length} ${ready.length === 1 ? 'tag' : 'tags'} (${pages.length} ${pages.length === 1 ? 'sheet' : 'sheets'})`
-              : 'Print tags'}
-        </button>
       )}
+      {!(pdf && !pdf.fold) && printButton(false)}
+      {!pdf?.fold && printButton(true)}
+      <p className="nt-intro">No stands? Print the foldable tags: cut along the solid marks, fold on the dashed line, and each tag stands by itself.</p>
       {pdfError && <p className="nt-row-warn" role="alert">Couldn't make the PDF. Try again, or print from a computer.</p>}
       <button type="button" className="t-btn ghost block" onClick={onClose}>
         Close
       </button>
-      {createPortal(<TagPages ref={pagesRef} pages={pages} brand={brand} />, document.body)}
+      {createPortal(<TagPages ref={pagesRef} pages={fold ? foldPages : flatPages} brand={brand} fold={fold} />, document.body)}
     </Sheet>
   );
 }
@@ -219,18 +245,30 @@ function canShare(file: File): boolean {
 
 /** The printed sheets: hidden on screen, the only thing shown when printing. Only the tags print: no
  *  times, dates or sheet numbers on the page. */
-export const TagPages = forwardRef<HTMLDivElement, { pages: NameTag[][]; brand: string }>(function TagPages({ pages, brand }, ref) {
+export const TagPages = forwardRef<HTMLDivElement, { pages: NameTag[][]; brand: string; fold?: boolean }>(function TagPages({ pages, brand, fold = false }, ref) {
   return (
     <div className="nt-print" aria-hidden="true" ref={ref}>
       {pages.map((tags, p) => (
-        <section className="nt-page" key={p}>
-          <CropMarks />
+        <section className={'nt-page' + (fold ? ' fold' : '')} key={p}>
+          <CropMarks fold={fold} />
           <div className="nt-grid">
-            {tags.map((t, i) => (
-              <div className="nt-cell" key={i}>
-                <Tag tag={t} brand={brand} />
-              </div>
-            ))}
+            {tags.map((t, i) =>
+              fold ? (
+                // The back is the same tag upside down above the fold, so both sides read upright once folded.
+                <div className="nt-tent" key={i}>
+                  <div className="nt-cell back">
+                    <Tag tag={t} brand={brand} />
+                  </div>
+                  <div className="nt-cell">
+                    <Tag tag={t} brand={brand} />
+                  </div>
+                </div>
+              ) : (
+                <div className="nt-cell" key={i}>
+                  <Tag tag={t} brand={brand} />
+                </div>
+              ),
+            )}
           </div>
         </section>
       ))}
@@ -288,16 +326,20 @@ function Divider() {
   );
 }
 
-function CropMarks() {
+/** Solid marks to cut along; on foldable sheets, dashed marks at each fold. */
+function CropMarks({ fold }: { fold: boolean }) {
   const xs = [0.75, 4.25, 7.75];
-  const ys = [0.5, 2.5, 4.5, 6.5, 8.5, 10.5];
+  const ys = fold ? [1.5, 5.5, 9.5] : [0.5, 2.5, 4.5, 6.5, 8.5, 10.5];
+  const folds = fold ? [3.5, 7.5] : [];
+  const above = ys[0] - 0.38;
+  const below = ys[ys.length - 1] + 0.08;
   return (
     <div className="nt-marks" aria-hidden="true">
       {xs.map((x) => (
-        <i key={'t' + x} className="v" style={{ left: `${x}in`, top: '0.12in' }} />
+        <i key={'t' + x} className="v" style={{ left: `${x}in`, top: `${above}in` }} />
       ))}
       {xs.map((x) => (
-        <i key={'b' + x} className="v" style={{ left: `${x}in`, top: '10.58in' }} />
+        <i key={'b' + x} className="v" style={{ left: `${x}in`, top: `${below}in` }} />
       ))}
       {ys.map((y) => (
         <i key={'l' + y} className="h" style={{ top: `${y}in`, left: '0.4in' }} />
@@ -305,6 +347,9 @@ function CropMarks() {
       {ys.map((y) => (
         <i key={'r' + y} className="h" style={{ top: `${y}in`, left: '7.82in' }} />
       ))}
+      {folds.flatMap((y) =>
+        [0.4, 0.51, 0.62, 7.82, 7.93, 8.04].map((x) => <i key={`f${y}-${x}`} className="h dash" style={{ top: `${y}in`, left: `${x}in` }} />),
+      )}
     </div>
   );
 }
