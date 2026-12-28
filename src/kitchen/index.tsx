@@ -17,6 +17,7 @@ import { ackPatch, dueReminders, whenText, onSoundChange, soundIsOn, staffedAt, 
 import { Alarm } from './Alarm';
 import { PrepView } from './Prep';
 import { CalendarView, DayGroups, OrderDetails } from './views';
+import { RecallSheet } from './Recall';
 import './kitchen.css';
 
 type Order = WithId<CateringOrder>;
@@ -224,7 +225,7 @@ function Board({ orders, now, banner, note, onLock }: { orders: Order[] | null; 
       events.forEach((e) => window.removeEventListener(e, touched, true));
     };
   }, [away]);
-  const [undo, setUndo] = useState<{ id: string; name: string } | null>(null);
+  const [undo, setUndo] = useState<{ id: string; name: string; recalled?: boolean } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -234,9 +235,9 @@ function Board({ orders, now, banner, note, onLock }: { orders: Order[] | null; 
     return store.updateDoc('orders', o.id, { status, completedAt: status === 'completed' ? t : null, updatedAt: t });
   };
 
-  const showUndo = (o: Order) => {
+  const showUndo = (o: Order, recalled = false) => {
     clearTimeout(timer.current);
-    setUndo({ id: o.id, name: o.customerName });
+    setUndo({ id: o.id, name: o.customerName, recalled });
     timer.current = setTimeout(() => setUndo(null), UNDO_MS);
   };
   // Undo shows at once: offline on the live app the save only confirms when the internet is back, but the
@@ -244,6 +245,15 @@ function Board({ orders, now, banner, note, onLock }: { orders: Order[] | null; 
   const complete = (o: Order) => {
     showUndo(o);
     setStatus(o, 'completed').catch(() => setUndo(null));
+  };
+
+  // "Recall": the orders completed last, to put one back on the list after the 6 seconds of Undo are over.
+  const [recalling, setRecalling] = useState(false);
+  const recall = (o: Order) => {
+    guardTaps(); // the second tap of a double tap must not tap the card under the sheet
+    setRecalling(false);
+    showUndo(o, true); // says it is back; the order may sit further down the list
+    setStatus(o, 'open').catch(() => setUndo(null));
   };
 
   // "Edit" on a card: the order is read from the live list, so a change made elsewhere shows at once;
@@ -285,6 +295,11 @@ function Board({ orders, now, banner, note, onLock }: { orders: Order[] | null; 
           ]}
           onChange={setView}
         />
+        {view === 'list' && orders && (
+          <button type="button" className="t-btn k-bar-btn" onClick={() => setRecalling(true)}>
+            ↺ Recall
+          </button>
+        )}
         <button className="t-btn k-bar-btn" onClick={onLock}>
           Lock
         </button>
@@ -302,16 +317,14 @@ function Board({ orders, now, banner, note, onLock }: { orders: Order[] | null; 
           New orders from the manager show up here by themselves.
         </div>
       ) : (
-        <>
-          {/* Said once here, not on every card. */}
-          <p className="k-hint">Tap an order for options. Double-tap to mark it completed.</p>
-          <DayGroups
-            orders={open}
-            now={now}
-            card={(o, showDay) => <OrderCard key={o.id} order={o} now={now} showDay={showDay} onTap={() => setOptionsFor({ id: o.id })} onDoubleTap={() => complete(o)} />}
-          />
-        </>
+        <DayGroups
+          orders={open}
+          now={now}
+          card={(o, showDay) => <OrderCard key={o.id} order={o} now={now} showDay={showDay} onTap={() => setOptionsFor({ id: o.id })} onDoubleTap={() => complete(o)} />}
+        />
       )}
+
+      {recalling && orders && <RecallSheet orders={orders} now={now} onRecall={recall} onClose={() => setRecalling(false)} />}
 
       {optionsOrder && (
         <OrderOptions
@@ -340,16 +353,18 @@ function Board({ orders, now, banner, note, onLock }: { orders: Order[] | null; 
         />
       )}
       {tagsFor && <TagsSheet order={tagsFor} now={now} onClose={() => setTagsFor(null)} />}
-      {editOrder && <EditOrderSheet key={editOrder.id} order={editOrder} now={now} by="kitchen" onClose={() => setEditing(null)} onCompleted={showUndo} />}
+      {editOrder && <EditOrderSheet key={editOrder.id} order={editOrder} now={now} by="kitchen" onClose={() => setEditing(null)} onCompleted={(o) => showUndo(o)} />}
 
       {undo && (
         <div className="k-undo" role="status">
           <span className="k-undo-text">
-            Marked completed: <b>{undo.name}</b>
+            {undo.recalled ? 'Back on the list' : 'Marked completed'}: <b>{undo.name}</b>
           </span>
-          <button className="t-btn accent" onClick={undoComplete}>
-            Undo
-          </button>
+          {!undo.recalled && (
+            <button className="t-btn accent" onClick={undoComplete}>
+              Undo
+            </button>
+          )}
         </div>
       )}
     </div>

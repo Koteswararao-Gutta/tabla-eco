@@ -162,11 +162,11 @@ test('manager adds an order, kitchen sees it live, completes, undoes and reopens
   await expect(card.getByText('150 pieces')).toBeVisible();
   await expect(card.getByText('Garlic Naan')).toBeVisible();
   await expect(card.getByText(/^in /)).toHaveCount(0); // tomorrow: no countdown until the last hour
-  // Kept short: no phone number and no day under the time (the "Tomorrow" heading says it), and the
-  // tap hint is said once above the list, not on every card.
+  // Kept short: no phone number and no day under the time (the "Tomorrow" heading says it), and
+  // no how-to line.
   await expect(card).not.toContainText('555 222 3333');
   await expect(card.locator('.k-day')).toHaveCount(0);
-  await expect(kitchen.getByText('Tap an order for options. Double-tap to mark it completed.')).toHaveCount(1);
+  await expect(kitchen.getByText('Double-tap to mark it completed')).toHaveCount(0);
   await expect(kitchen.getByTestId('kitchen-group').first().getByRole('heading')).toHaveText('Today');
   await shot(kitchen, 'kitchen-open-orders');
 
