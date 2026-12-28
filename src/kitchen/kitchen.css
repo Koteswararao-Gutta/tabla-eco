@@ -58,8 +58,6 @@
 .k-tappable { cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; transition: transform 0.08s ease, box-shadow 0.08s ease; }
 .k-tappable:active { transform: scale(0.99); }
 .k-tappable:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.k-list-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 12px; }
-.k-list-top .t-btn { flex: none; }
 .k-hint { margin: 0; color: var(--muted); font-size: 1.1rem; }
 .k-opt-when { margin: 0; color: var(--muted); font-size: 1.1rem; }
 .k-opt { min-height: 64px; font-size: 1.15rem; }

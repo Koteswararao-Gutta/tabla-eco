@@ -295,6 +295,11 @@ function Board({ orders, now, banner, note, onLock }: { orders: Order[] | null; 
           ]}
           onChange={setView}
         />
+        {view === 'list' && orders && (
+          <button type="button" className="t-btn k-bar-btn" onClick={() => setRecalling(true)}>
+            ↺ Recall
+          </button>
+        )}
         <button className="t-btn k-bar-btn" onClick={onLock}>
           Lock
         </button>
@@ -305,29 +310,18 @@ function Board({ orders, now, banner, note, onLock }: { orders: Order[] | null; 
         <PrepView orders={orders} now={now} />
       ) : view === 'calendar' ? (
         <CalendarView orders={orders} now={now} onOpen={(o) => setOptionsFor({ id: o.id, full: true })} />
+      ) : open.length === 0 ? (
+        <div className="t-empty k-empty">
+          No open orders right now.
+          <br />
+          New orders from the manager show up here by themselves.
+        </div>
       ) : (
-        <>
-          <div className="k-list-top">
-            {/* Said once here, not on every card. */}
-            <p className="k-hint">{open.length > 0 && 'Tap an order for options. Double-tap to mark it completed.'}</p>
-            <button type="button" className="t-btn k-bar-btn" onClick={() => setRecalling(true)}>
-              ↺ Recall
-            </button>
-          </div>
-          {open.length === 0 ? (
-            <div className="t-empty k-empty">
-              No open orders right now.
-              <br />
-              New orders from the manager show up here by themselves.
-            </div>
-          ) : (
-            <DayGroups
-              orders={open}
-              now={now}
-              card={(o, showDay) => <OrderCard key={o.id} order={o} now={now} showDay={showDay} onTap={() => setOptionsFor({ id: o.id })} onDoubleTap={() => complete(o)} />}
-            />
-          )}
-        </>
+        <DayGroups
+          orders={open}
+          now={now}
+          card={(o, showDay) => <OrderCard key={o.id} order={o} now={now} showDay={showDay} onTap={() => setOptionsFor({ id: o.id })} onDoubleTap={() => complete(o)} />}
+        />
       )}
 
       {recalling && orders && <RecallSheet orders={orders} now={now} onRecall={recall} onClose={() => setRecalling(false)} />}
