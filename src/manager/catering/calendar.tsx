@@ -1,10 +1,13 @@
 // Manager > Catering > Calendar: a month at a glance, so a new order can go on a quiet day or time.
+import { azDateText, azParts, azTime } from '@shared/clock/timezone';
 import { useState } from 'react';
 import { Sheet } from '@shared/ui';
 import type { CateringOrder, WithId } from '@shared/data';
 import { dayLabel, dayStart, monthGrid, ordersByDay, timeLabel } from './orders';
 
 type Order = WithId<CateringOrder>;
+/** The Arizona year and month (0-11) of a time. */
+const monthOf = (ms: number) => ({ y: azParts(ms).getUTCFullYear(), m: azParts(ms).getUTCMonth() });
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 /** A month of days with each day's order count. Tap a day to pick it. Shared by the manager's
@@ -12,19 +15,15 @@ const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 export function MonthCalendar(props: { orders: Order[]; now: number; picked: number | null; onPick: (day: number) => void; onMonth?: () => void }) {
   const { orders, now, picked, onPick, onMonth } = props;
   const today = dayStart(now);
-  const [month, setMonth] = useState(() => {
-    const d = new Date(now);
-    return { y: d.getFullYear(), m: d.getMonth() };
-  });
+  const [month, setMonth] = useState(() => monthOf(now));
   const byDay = ordersByDay(orders);
   const weeks = monthGrid(month.y, month.m);
   const move = (by: number) => {
-    const d = new Date(month.y, month.m + by, 1);
-    setMonth({ y: d.getFullYear(), m: d.getMonth() });
+    setMonth(monthOf(azTime(month.y, month.m + by, 1)));
     onMonth?.();
   };
-  const thisMonth = new Date(now).getMonth() === month.m && new Date(now).getFullYear() === month.y;
-  const title = new Date(month.y, month.m, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const thisMonth = monthOf(now).m === month.m && monthOf(now).y === month.y;
+  const title = azDateText(azTime(month.y, month.m, 1), { month: 'long', year: 'numeric' });
   const monthCount = weeks.flat().reduce((n: number, d) => n + (d ? byDay.get(d)?.length ?? 0 : 0), 0);
 
   return (
@@ -45,8 +44,7 @@ export function MonthCalendar(props: { orders: Order[]; now: number; picked: num
         <button
           className="t-btn ghost cal-today"
           onClick={() => {
-            const d = new Date(now);
-            setMonth({ y: d.getFullYear(), m: d.getMonth() });
+            setMonth(monthOf(now));
             onPick(today);
           }}
         >
@@ -64,10 +62,10 @@ export function MonthCalendar(props: { orders: Order[]; now: number; picked: num
           const list = byDay.get(d) ?? [];
           const n = list.length;
           const cls = ['cal-day', d < today ? 'past' : '', d === today ? 'today' : '', d === picked ? 'picked' : '', n >= 3 ? 'busy' : n > 0 ? 'some' : ''].filter(Boolean).join(' ');
-          const label = `${new Date(d).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}: ${n === 0 ? 'no orders' : `${n} order${n === 1 ? '' : 's'}`}`;
+          const label = `${azDateText(d, { weekday: 'long', month: 'long', day: 'numeric' })}: ${n === 0 ? 'no orders' : `${n} order${n === 1 ? '' : 's'}`}`;
           return (
             <button key={i} className={cls} aria-label={label} aria-pressed={d === picked} onClick={() => onPick(d)}>
-              <span className="cal-num">{new Date(d).getDate()}</span>
+              <span className="cal-num">{azParts(d).getUTCDate()}</span>
               <span className="cal-count">{n > 0 ? n : ''}</span>
             </button>
           );
@@ -116,7 +114,7 @@ export function CalendarSheet(props: { orders: Order[]; now: number; onClose: ()
             ))}
             {picked >= today && (
               <button className="t-btn accent block" onClick={() => onNew(picked)}>
-                + New order on {new Date(picked).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+                + New order on {azDateText(picked, { weekday: 'short', month: 'short', day: 'numeric' })}
               </button>
             )}
           </section>

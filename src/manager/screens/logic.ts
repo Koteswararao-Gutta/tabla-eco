@@ -1,4 +1,5 @@
 // Pure helpers for the Screens tab (no React, no store). Tested in logic.test.ts.
+import { azIsoDate, azParts, azTime } from '@shared/clock/timezone';
 import { ADS_CODE_VERSION, type AdEvery, type Heartbeat, type Picture, type Screen, type ScreenId, type Slot, type Transition } from '@shared/data/types';
 import { EVERY_MAX } from '@shared/clock/loop';
 
@@ -59,12 +60,12 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 /** "Sun 9 PM", "Sun 9:30 PM", or "Nov 30 9 PM" when more than 6 days away. */
 export function formatWhen(ms: number, now: number): string {
-  const d = new Date(ms);
-  const h = d.getHours();
-  const m = d.getMinutes();
+  const d = azParts(ms);
+  const h = d.getUTCHours();
+  const m = d.getUTCMinutes();
   const time = `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''} ${h < 12 ? 'AM' : 'PM'}`;
   const far = Math.abs(ms - now) > 6 * 86_400_000;
-  return `${far ? `${MONTHS[d.getMonth()]} ${d.getDate()}` : DAYS[d.getDay()]} ${time}`;
+  return `${far ? `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}` : DAYS[d.getUTCDay()]} ${time}`;
 }
 
 const TRANSITION_LABEL: Record<Transition, string> = { fade: 'Fade', slide: 'Slide', none: 'No transition' };
@@ -81,18 +82,18 @@ export function slotLine(slot: Slot, now: number): string {
   return parts.join(' · ');
 }
 
-/** Value for <input type="datetime-local"> in local time. */
+/** Value for <input type="datetime-local"> in Arizona time. */
 export function toLocalInput(ms: number): string {
-  const d = new Date(ms);
+  const d = azParts(ms);
   const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  return `${azIsoDate(ms)}T${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
 }
 
-/** Parses a datetime-local value as local time; null when empty or invalid. */
+/** Parses a datetime-local value as Arizona time; null when empty or invalid. */
 export function fromLocalInput(v: string): number | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(v.trim());
   if (!m) return null;
-  const t = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).getTime();
+  const t = azTime(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
   return Number.isFinite(t) ? t : null;
 }
 

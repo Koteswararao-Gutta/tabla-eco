@@ -1,6 +1,6 @@
-// A warning on every screen when the device isn't on Arizona time, because order times and
-// reminders use the device's clock. On TVs it is a tiny note in the corner.
-import { useEffect, useRef, useState } from 'react';
+// A tiny corner note on a TV that isn't on Arizona time, because the Android app's nightly reload and
+// updates (4 AM) use the TV's own clock. Other screens need no note: the app always uses Arizona time.
+import { useEffect, useState } from 'react';
 import { deviceZoneIsWrong } from '../clock/timezone';
 
 const MESSAGE = "Time zone isn't Arizona. Set it to Arizona (Phoenix) in this device's settings.";
@@ -23,25 +23,9 @@ export function TimeZoneNote() {
     const t = setInterval(() => setWrong(deviceZoneIsWrong()), 60 * 60 * 1000);
     return () => clearInterval(t);
   }, []);
-  const strip = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    // The page leaves room at the top for the warning strip (see theme.css), as tall as the strip is.
-    const root = document.documentElement;
-    const el = strip.current;
-    root.classList.toggle('t-tz-on', !!el);
-    if (!el) return;
-    const fit = () => root.style.setProperty('--t-tz-h', el.offsetHeight + 'px');
-    fit();
-    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
-    ro?.observe(el);
-    return () => {
-      ro?.disconnect();
-      root.classList.remove('t-tz-on');
-    };
-  }, [wrong, tv]);
-  if (!wrong) return null;
+  if (!wrong || !tv) return null;
   return (
-    <div ref={tv ? undefined : strip} className={tv ? 't-tz-tv' : 't-tz'} role="status" data-testid="tz-note">
+    <div className="t-tz-tv" role="status" data-testid="tz-note">
       {MESSAGE}
     </div>
   );

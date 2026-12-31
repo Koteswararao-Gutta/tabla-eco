@@ -1,8 +1,32 @@
 // The restaurant runs on Arizona time (America/Phoenix: UTC-7 all year, no daylight saving).
-// Times are shown and reminders ring in the device's own time zone, so a device set to another
-// zone with a different offset right now shows times off by an hour or more.
+// Every date and time in the app is typed and shown in Arizona time, whatever the device is set to, so
+// someone answering the phone in another country enters orders exactly like someone at the counter.
+// Never use a Date's local getters (getHours, setHours, new Date(y, m, d), toLocale… without a zone): use these.
 
 export const RESTAURANT_ZONE = 'America/Phoenix';
+const AZ_BEHIND_UTC = 7 * 3_600_000;
+
+/** `ms` as an Arizona calendar date and clock time: read it with the UTC getters only (getUTCHours, …). */
+export const azParts = (ms: number): Date => new Date(ms - AZ_BEHIND_UTC);
+
+/** The moment (ms) of an Arizona date and time. `month` is 0-11; out-of-range values roll over, like `new Date(y, m, d)`. */
+export const azTime = (year: number, month: number, day: number, hour = 0, minute = 0): number =>
+  Date.UTC(year, month, day, hour, minute) + AZ_BEHIND_UTC;
+
+/** An Arizona date in words, such as { weekday: 'short', month: 'short', day: 'numeric' }: "Fri, Nov 20". */
+export const azDateText = (ms: number, options: Intl.DateTimeFormatOptions): string =>
+  azParts(ms).toLocaleDateString('en-US', { ...options, timeZone: 'UTC' });
+
+/** "5:30 PM" in Arizona. */
+export const azTimeText = (ms: number): string =>
+  azParts(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+
+/** The Arizona date as "yyyy-mm-dd". */
+export function azIsoDate(ms: number): string {
+  const d = azParts(ms);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}`;
+}
 
 /** Minutes ahead of UTC that `zone` is at time `at` (Phoenix: -420). `null` if the zone is unknown. */
 export function zoneOffsetMinutes(zone: string, at: number): number | null {

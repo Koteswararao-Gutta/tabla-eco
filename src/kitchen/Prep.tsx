@@ -1,6 +1,7 @@
 // Kitchen "Prep": pick a day, see what to cook for that day's open catering orders, added up.
 // One of the kitchen board's views (List / Calendar / Prep), so it shares the header and goes back to the
 // list after 3 minutes with no touch. Self-contained so it is easy to change or take out.
+import { azDateText } from '@shared/clock/timezone';
 import { useState } from 'react';
 import { useDoc, type CateringOrder, type WithId } from '@shared/data';
 import { dayLabel, dayStart } from '../manager/catering/orders';
@@ -18,7 +19,7 @@ export function PrepView({ orders, now }: { orders: WithId<CateringOrder>[]; now
   const [picked, setPicked] = useState(today);
   const day = Math.min(Math.max(picked, today), last);
   const label = dayLabel(day, now);
-  const date = new Date(day).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+  const date = azDateText(day, { weekday: 'long', month: 'short', day: 'numeric' });
   const near = label === 'Today' || label === 'Tomorrow';
   // The menu gives dish names and order; orders show without it (it may still be loading, or missing).
   const menu = useDoc('toastMenu', 'current');

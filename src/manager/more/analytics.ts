@@ -2,6 +2,7 @@
 // Everything is counted by the order's date (when it is due), the same as the order list, Export and the old
 // Payments and Statistics pages. Cancelled and deleted orders are never in a total; cancelled ones are listed
 // on their own with what was paid on them, so a refund can be handled.
+import { azDateText, azParts, azTime } from '@shared/clock/timezone';
 import type { CateringOrder, OrderAmount, PayMethod, WithId } from '@shared/data';
 import { dayStart, fromInputs } from '../catering/orders';
 import { dishLabel, norm, orderLines } from '../catering/lines';
@@ -19,7 +20,7 @@ export const RANGE_KINDS: { value: RangeKind; label: string }[] = [
   { value: 'dates', label: 'Dates' },
 ];
 
-/** From the start of `from` up to (not including) `to`: local midnights. */
+/** From the start of `from` up to (not including) `to`: Arizona midnights. */
 export interface Range {
   from: number;
   to: number;
@@ -27,17 +28,17 @@ export interface Range {
 
 /** Midnight on the Monday of the week that contains `ms`, moved by `addWeeks`. */
 export function weekStart(ms: number, addWeeks = 0): number {
-  const d = new Date(dayStart(ms));
-  const back = (d.getDay() + 6) % 7; // Sunday 0 → 6 days back, Monday 1 → 0
-  return dayStart(d.getTime(), addWeeks * 7 - back);
+  const back = (azParts(ms).getUTCDay() + 6) % 7; // Sunday 0 → 6 days back, Monday 1 → 0
+  return dayStart(ms, addWeeks * 7 - back);
 }
 
 /** The week (Monday to Sunday), month or year that contains `anchor`, moved by `step` of them. */
 export function periodOf(kind: Exclude<RangeKind, 'dates'>, anchor: number, step = 0): Range {
   if (kind === 'week') return { from: weekStart(anchor, step), to: weekStart(anchor, step + 1) };
-  const d = new Date(anchor);
-  if (kind === 'month') return { from: new Date(d.getFullYear(), d.getMonth() + step, 1).getTime(), to: new Date(d.getFullYear(), d.getMonth() + step + 1, 1).getTime() };
-  return { from: new Date(d.getFullYear() + step, 0, 1).getTime(), to: new Date(d.getFullYear() + step + 1, 0, 1).getTime() };
+  const y = azParts(anchor).getUTCFullYear();
+  const m = azParts(anchor).getUTCMonth();
+  if (kind === 'month') return { from: azTime(y, m + step, 1), to: azTime(y, m + step + 1, 1) };
+  return { from: azTime(y + step, 0, 1), to: azTime(y + step + 1, 0, 1) };
 }
 
 /** Picked dates ("yyyy-mm-dd", both days included). null while they aren't dates or the end is before the start. */
@@ -66,11 +67,11 @@ export interface Bucket {
 export function bucketsFor(r: Range): Bucket[] {
   const days = daysIn(r);
   const out: Bucket[] = [];
-  const fmt = (ms: number, o: Intl.DateTimeFormatOptions) => new Date(ms).toLocaleDateString('en-US', o);
+  const fmt = azDateText;
   if (days <= 31) {
     for (let t = r.from; t < r.to; t = dayStart(t, 1)) {
-      const d = new Date(t);
-      const label = days <= 7 ? fmt(t, { weekday: 'narrow' }) : d.getDate() === 1 || (d.getDate() - 1) % 7 === 0 ? String(d.getDate()) : '';
+      const date = azParts(t).getUTCDate();
+      const label = days <= 7 ? fmt(t, { weekday: 'narrow' }) : (date - 1) % 7 === 0 ? String(date) : '';
       out.push({ from: t, to: dayStart(t, 1), label, name: fmt(t, { weekday: 'short', month: 'short', day: 'numeric' }) });
     }
     return out;
@@ -86,8 +87,7 @@ export function bucketsFor(r: Range): Bucket[] {
     return out;
   }
   for (let t = r.from; t < r.to; ) {
-    const d = new Date(t);
-    const end = Math.min(new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime(), r.to);
+    const end = Math.min(periodOf('month', t).to, r.to);
     out.push({ from: t, to: end, label: '', name: fmt(t, { month: 'long', year: 'numeric' }) });
     t = end;
   }

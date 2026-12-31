@@ -1,5 +1,6 @@
 // Kitchen list: open orders grouped by when they are due, so the kitchen sees today first.
 // Pure helpers (no React, no store), everything takes `now`.
+import { azDateText, azParts } from '@shared/clock/timezone';
 import type { CateringOrder } from '@shared/data';
 import { byDueAsc, dayStart } from '../manager/catering/orders';
 
@@ -15,13 +16,13 @@ export interface DayGroup<T> {
 
 /** Days after today that are still in this Monday-to-Sunday week (0 on a Sunday). */
 function daysLeftInWeek(now: number): number {
-  const wd = new Date(now).getDay(); // 0 = Sunday
+  const wd = azParts(now).getUTCDay(); // 0 = Sunday
   return wd === 0 ? 0 : 7 - wd;
 }
 
 /** "Saturday, Nov 21" */
 export function weekdayLabel(day: number): string {
-  return new Date(day).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+  return azDateText(day, { weekday: 'long', month: 'short', day: 'numeric' });
 }
 
 /**

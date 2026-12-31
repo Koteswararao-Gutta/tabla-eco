@@ -3,6 +3,7 @@
 // (all listeners, timers and DOM). Storage goes through the PlannerIO it is given (see index.tsx);
 // there is no fetch and no localStorage here.
 
+import { azIsoDate } from '@shared/clock/timezone';
 import {
   DAYS, SHORT, STEP, POS, POSSHORT,
   iso, parse, addDays, mondayOf, shiftWeek, dshort, wrange, toHM, fromHM, fmt, rng, clone, esc, newPersonId,
@@ -99,7 +100,8 @@ export function mountPlanner(root: HTMLElement, io: PlannerIO): () => void {
   };
   const all = <T extends HTMLElement = HTMLElement>(sel: string, from: ParentNode = root): T[] => [...from.querySelectorAll<T>(sel)];
 
-  const today = () => new Date(io.now());
+  // The planner's dates are plain calendar days (local midnights); only "today" depends on the time zone: Arizona's.
+  const today = () => parse(azIsoDate(io.now()));
   let THIS = iso(mondayOf(today()));
 
   /* ---------- saving ---------- */

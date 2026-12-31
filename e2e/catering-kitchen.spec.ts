@@ -376,9 +376,8 @@ test('kitchen 1-hour alarm: full screen, flashing, rings until touched (at least
   await context.close();
 });
 
-test('kitchen: with 5 heads-ups and the time zone strip, the PIN keypad stays on screen', async ({ browser }) => {
-  // A New York tablet shows the time zone warning strip, which pushes the page down.
-  const context = await newContext(browser, { deviceScaleFactor: 1, viewport: { width: 1024, height: 768 }, timezoneId: 'America/New_York' });
+test('kitchen: with 5 heads-ups, the PIN keypad stays on screen', async ({ browser }) => {
+  const context = await newContext(browser, { deviceScaleFactor: 1, viewport: { width: 1024, height: 768 } });
   const page = await openScreen(context, '/kitchen');
   await expect(page.getByText('Enter the 4-digit PIN')).toBeVisible();
   await page.evaluate(() => {
@@ -403,8 +402,8 @@ test('kitchen: with 5 heads-ups and the time zone strip, the PIN keypad stays on
     // Nothing sits on top of the keypad or the PIN dots.
     expect(await page.evaluate(() => {
       const hit = (el: Element) => { const r = el.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!top && (el === top || el.contains(top)); };
-      // ...nor on the heads-up: it sits below the time zone strip.
-      return document.documentElement.classList.contains('t-tz-on') && [...document.querySelectorAll('.k-key, .k-dots, .k-remind-btn')].every(hit);
+      // ...nor on the heads-up.
+      return [...document.querySelectorAll('.k-key, .k-dots, .k-remind-btn')].every(hit);
     })).toBe(true);
   };
   await onScreen();

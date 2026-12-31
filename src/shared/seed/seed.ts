@@ -2,6 +2,7 @@
 // Runs once (see rule.ts: in the local preview when not seeded yet; on Firebase only into a brand-new,
 // empty project, never over real data). resetDemoData() wipes and reseeds the local preview.
 
+import { azParts, azTime } from '../clock/timezone';
 import { store } from '../data';
 import { claimSeed } from './rule';
 import type { AppSettings, CateringOrder, MusicSettings, Screen, Slot } from '../data/types';
@@ -80,10 +81,8 @@ async function seed(): Promise<void> {
   await store.setDoc('singletons', 'settings', settings);
 
   const at = (days: number, h: number, m = 0) => {
-    const d = new Date();
-    d.setDate(d.getDate() + days);
-    d.setHours(h, m, 0, 0);
-    return d.getTime();
+    const d = azParts(store.now());
+    return azTime(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + days, h, m);
   };
   const now = store.now();
   const orders: Omit<CateringOrder, 'id'>[] = [

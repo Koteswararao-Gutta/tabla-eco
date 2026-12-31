@@ -1,6 +1,7 @@
 // "Print tags" for one catering order: a name tag per dish, printed on plain letter paper
 // (10 per sheet, cut along the marks), or foldable: each tag with its copy joined to it, 4 per sheet, so it
 // folds in half and stands on the table without a holder. Used by the manager Catering tab and the kitchen tablet.
+import { azDateText } from '@shared/clock/timezone';
 import { forwardRef, useEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { LOGO_URL as logo, Segmented, Sheet } from '@shared/ui';
@@ -197,7 +198,7 @@ export function TagsSheet({ order, onClose }: { order: Order; now?: number; onCl
 
 /** "Sat Nov 14" */
 function shortDate(ms: number): string {
-  return new Date(ms).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '');
+  return azDateText(ms, { weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '');
 }
 
 /** The tag fonts and logo, loaded once per app run. The print sheets are hidden on screen, so nothing would

@@ -1,7 +1,8 @@
 // 1-hour heads-up on the kitchen tablet. Pure helper so it is easy to test.
+import { azIsoDate, azParts } from '@shared/clock/timezone';
 import type { CateringOrder, WithId } from '@shared/data';
 import { defaults } from '../manager/staff/model'; // read-only: the shift planner's starting hours
-import { dayLabel, timeLabel, countdown } from '../manager/catering/orders';
+import { dayStart, dayLabel, timeLabel, countdown } from '../manager/catering/orders';
 
 export const REMIND_MS = 60 * 60_000;
 
@@ -42,18 +43,16 @@ type Span = [number, number]; // ms
 let plannerDefaults: unknown;
 const defaultStaff = () => (plannerDefaults ??= defaults().config);
 
-/** Staffed times on the local day that starts at `day0` (midnight, ms). Empty when closed.
+/** Staffed times on the Arizona day that starts at `day0` (midnight, ms). Empty when closed.
  *  `staff` null (no schedule saved) uses the planner's starting hours. */
 export function staffedSpans(staff: unknown, day0: number): Span[] | null {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const c = (staff === null ? defaultStaff() : staff) as any;
   const s = c?.settings;
   if (!s || !Array.isArray(s.days) || s.days.length !== 7) return null;
-  const date = new Date(day0);
-  const p = (n: number) => String(n).padStart(2, '0');
-  const key = `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`;
+  const key = azIsoDate(day0);
   const special = c.special && typeof c.special === 'object' ? c.special[key] : undefined;
-  const base = s.days[(date.getDay() + 6) % 7]; // the planner's days start on Monday
+  const base = s.days[(azParts(day0).getUTCDay() + 6) % 7]; // the planner's days start on Monday
   const h = special ?? base;
   if (!h || h.closed) return [];
   const num = (x: unknown): x is number => typeof x === 'number' && isFinite(x);
@@ -62,11 +61,7 @@ export function staffedSpans(staff: unknown, day0: number): Span[] | null {
   // so a special day opening at 3 PM starts prep before 3, not at the usual morning time.
   const lead = num(s.prepStart) && base && num(base.open) ? Math.max(0, base.open - s.prepStart) : 0;
   const start = h.open - lead;
-  const at = (m: number) => {
-    const d = new Date(day0);
-    d.setHours(0, m, 0, 0);
-    return d.getTime();
-  };
+  const at = (m: number) => day0 + m * MIN;
   const brk = Array.isArray(h.brk) && num(h.brk[0]) && num(h.brk[1]) && h.brk[0] > h.open && h.brk[1] > h.brk[0] && h.brk[1] < h.close ? h.brk : null;
   return brk ? [[at(start), at(brk[0])], [at(brk[1]), at(h.close)]] : [[at(start), at(h.close)]];
 }
@@ -80,10 +75,7 @@ export function ringAt(dueAt: number, staff?: unknown): number {
   const target = dueAt - REMIND_MS;
   const spans: Span[] = [];
   for (const offset of [-1, 0, 1]) {
-    const d = new Date(target);
-    d.setHours(0, 0, 0, 0);
-    d.setDate(d.getDate() + offset);
-    const s = staffedSpans(staff, d.getTime());
+    const s = staffedSpans(staff, dayStart(target, offset));
     if (s === null) return target; // no usable hours: keep it simple
     spans.push(...s);
   }
@@ -100,9 +92,7 @@ export function ringAt(dueAt: number, staff?: unknown): number {
 
 /** True while the kitchen is staffed (staff schedule hours), so the alarm may ring. Without usable hours: always. */
 export function staffedAt(now: number, staff?: unknown): boolean {
-  const d = new Date(now);
-  d.setHours(0, 0, 0, 0);
-  const spans = staffedSpans(staff, d.getTime());
+  const spans = staffedSpans(staff, dayStart(now));
   if (spans === null) return true;
   return spans.some(([a, b]) => now >= a && now < b);
 }

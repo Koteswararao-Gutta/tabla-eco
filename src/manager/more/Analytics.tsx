@@ -1,6 +1,7 @@
 // More > Analytics: catering money and orders for a week, month, year or picked dates, in one place.
 // Sales, collected and still owed; how customers paid and who took it; top dishes; a chart; and every order
 // in the range (tap a number to see the orders behind it). Manager app only: amounts never reach the kitchen.
+import { azDateText, azParts } from '@shared/clock/timezone';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useCollection, useNow } from '@shared/data';
@@ -370,20 +371,19 @@ function periodLabel(kind: Exclude<RangeKind, 'dates'>, r: Range, now: number): 
   const word = { week: 'week', month: 'month', year: 'year' }[kind];
   if (r.from === cur.from) return 'This ' + word;
   if (r.from === prev.from) return 'Last ' + word;
-  const d = new Date(r.from);
-  if (kind === 'week') return 'Week of ' + d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' } : {}) });
-  if (kind === 'month') return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-  return String(d.getFullYear());
+  if (kind === 'week') return 'Week of ' + azDateText(r.from, { month: 'short', day: 'numeric', ...(azParts(r.from).getUTCFullYear() !== azParts(now).getUTCFullYear() ? { year: 'numeric' } : {}) });
+  if (kind === 'month') return azDateText(r.from, { month: 'long', year: 'numeric' });
+  return String(azParts(r.from).getUTCFullYear());
 }
 
 /** "Mon, Nov 16 – Sun, Nov 22, 2026" */
 function rangeLabel(r: Range): string {
   const last = dayStart(r.to, -1);
-  const f = (ms: number, year: boolean) => new Date(ms).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}) });
+  const f = (ms: number, year: boolean) => azDateText(ms, { weekday: 'short', month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}) });
   if (last === r.from) return f(r.from, true);
-  const sameYear = new Date(r.from).getFullYear() === new Date(last).getFullYear();
+  const sameYear = azParts(r.from).getUTCFullYear() === azParts(last).getUTCFullYear();
   return `${f(r.from, !sameYear)} – ${f(last, true)}`;
 }
 
 /** "Wed, Nov 18" */
-const dayShort = (ms: number) => new Date(ms).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+const dayShort = (ms: number) => azDateText(ms, { weekday: 'short', month: 'short', day: 'numeric' });
