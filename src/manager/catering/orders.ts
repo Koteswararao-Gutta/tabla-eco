@@ -1,5 +1,6 @@
 // Pure helpers for catering orders, shared by the manager Catering tab and the kitchen tablet.
 // No React, no store: everything takes `now` so it is easy to test.
+import { azDateText, azIsoDate, azParts, azTime, azTimeText } from '@shared/clock/timezone';
 import type { CateringOrder, EditedBy, OrderEdit, OrderLine, ScannedOrder } from '@shared/data';
 import { cleanLine, dishLabel, findDish, itemLines, itemTexts, linesText, norm, normalizeUnit, orderLines, qtyValue, type Dish } from './lines';
 
@@ -10,12 +11,10 @@ type Order = CateringOrder;
 const MIN = 60_000;
 export const SOON_MS = 2 * 60 * MIN;
 
-/** Local midnight at the start of the day that contains `ms`, moved by `addDays` days. */
+/** Arizona midnight at the start of the day that contains `ms`, moved by `addDays` days. */
 export function dayStart(ms: number, addDays = 0): number {
-  const d = new Date(ms);
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() + addDays);
-  return d.getTime();
+  const d = azParts(ms);
+  return azTime(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + addDays);
 }
 
 export const byDueAsc = (a: Order, b: Order) => a.dueAt - b.dueAt;
@@ -82,20 +81,20 @@ export function dayLabel(ms: number, now: number): string {
   if (diff === 1) return 'Tomorrow';
   if (diff === -1) return 'Yesterday';
   // Another year shows its year, so an order typed with the wrong year stands out.
-  const otherYear = new Date(ms).getFullYear() !== new Date(now).getFullYear();
-  return new Date(ms).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', ...(otherYear ? { year: 'numeric' } : {}) });
+  const otherYear = azParts(ms).getUTCFullYear() !== azParts(now).getUTCFullYear();
+  return azDateText(ms, { weekday: 'short', month: 'short', day: 'numeric', ...(otherYear ? { year: 'numeric' } : {}) });
 }
 
 /** "Fri, Nov 20" for a message read later; "Sat, Jan 2, 2027" when the date is in another year than `now`
  *  (a party booked for next year, or a date typed with the wrong year). Without `now`, no year. */
 export function dateText(ms: number, now?: number): string {
-  const otherYear = now !== undefined && new Date(ms).getFullYear() !== new Date(now).getFullYear();
-  return new Date(ms).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', ...(otherYear ? { year: 'numeric' } : {}) });
+  const otherYear = now !== undefined && azParts(ms).getUTCFullYear() !== azParts(now).getUTCFullYear();
+  return azDateText(ms, { weekday: 'short', month: 'short', day: 'numeric', ...(otherYear ? { year: 'numeric' } : {}) });
 }
 
 /** "5:30 PM" */
 export function timeLabel(ms: number): string {
-  return new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return azTimeText(ms);
 }
 
 /** "2 h 15 min", "45 min", "3 days" */
@@ -125,19 +124,19 @@ export const isSoon = (o: Order, now: number) => o.status === 'open' && o.dueAt 
 
 // ---------- month calendar ----------
 
-/** The weeks shown for a month, Sunday first: each day is local midnight (ms), or null outside the month. */
+/** The weeks shown for a month, Sunday first: each day is Arizona midnight (ms), or null outside the month. */
 export function monthGrid(year: number, month: number): (number | null)[][] {
-  const first = new Date(year, month, 1);
-  const days = new Date(year, month + 1, 0).getDate();
-  const cells: (number | null)[] = Array(first.getDay()).fill(null);
-  for (let d = 1; d <= days; d++) cells.push(new Date(year, month, d).getTime());
+  const firstWeekday = azParts(azTime(year, month, 1)).getUTCDay();
+  const days = azParts(azTime(year, month + 1, 0)).getUTCDate();
+  const cells: (number | null)[] = Array(firstWeekday).fill(null);
+  for (let d = 1; d <= days; d++) cells.push(azTime(year, month, d));
   while (cells.length % 7) cells.push(null);
   const weeks: (number | null)[][] = [];
   for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
   return weeks;
 }
 
-/** Orders by their day (local midnight), each day's orders earliest first. */
+/** Orders by their day (Arizona midnight), each day's orders earliest first. */
 export function ordersByDay<T extends Order>(orders: T[]): Map<number, T[]> {
   const days = new Map<number, T[]>();
   for (const o of [...orders].sort(byDueAsc)) {
@@ -232,21 +231,18 @@ export function linesFromForm(drafts: LineDraft[]): OrderLine[] {
 export type FormErrors = Partial<Record<keyof OrderForm, string>>;
 
 const pad = (n: number) => String(n).padStart(2, '0');
-export function toDateInput(ms: number): string {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
+export const toDateInput = azIsoDate;
 export function toTimeInput(ms: number): string {
-  const d = new Date(ms);
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const d = azParts(ms);
+  return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
 }
-/** Local date + time inputs to ms, or null if either is missing or invalid. */
+/** Date + time inputs (Arizona time) to ms, or null if either is missing or invalid. */
 export function fromInputs(date: string, time: string): number | null {
   const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   const tm = /^(\d{2}):(\d{2})/.exec(time);
   if (!dm || !tm) return null;
-  const d = new Date(+dm[1], +dm[2] - 1, +dm[3], +tm[1], +tm[2], 0, 0);
-  return isNaN(d.getTime()) ? null : d.getTime();
+  const t = azTime(+dm[1], +dm[2] - 1, +dm[3], +tm[1], +tm[2]);
+  return isNaN(t) ? null : t;
 }
 
 export function emptyForm(now: number, day?: number): OrderForm {

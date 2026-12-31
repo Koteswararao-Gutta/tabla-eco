@@ -3,6 +3,7 @@
 // Other windows hear changes through the browser's "storage" event, so /tv/1 to /tv/4,
 // /kitchen and /manager open side by side in Chrome behave like the real devices.
 
+import { azIsoDate } from '../clock/timezone';
 import { matchesFilter, recentSince, type CollectionFilter } from './filter';
 import type { DataStore, Unsubscribe, WithId } from './store';
 import { clean, isAppend, isRemove, newId, sameValue, storedVideoId } from './store';
@@ -345,14 +346,11 @@ export class LocalStore implements DataStore {
 
   private async sampleScan(): Promise<ScannedOrder> {
     await new Promise((r) => setTimeout(r, 300));
-    const d = new Date(this.now());
-    d.setDate(d.getDate() + 1);
-    const p = (n: number) => String(n).padStart(2, '0');
     return {
       isOrder: true,
       customerName: 'Meera Iyer',
       phone: '555 404 1212',
-      date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`,
+      date: azIsoDate(this.now() + 24 * 3_600_000),
       time: '18:30',
       type: 'pickup',
       address: '',

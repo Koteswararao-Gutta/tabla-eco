@@ -4,6 +4,7 @@
 // refuses every device that isn't in this list. The server does every change (store.manageDevices).
 // Manager phones: once a device is marked "Manager phone", only manager phones can change the code, the lock
 // and the list (the server checks it too). Devices not seen for 30 days are folded away, but stay approved.
+import { azDateText } from '@shared/clock/timezone';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -91,7 +92,7 @@ export default function Devices() {
             </div>
             <p className="mo-note">
               {codeSet
-                ? `Set ${new Date(info!.codeSetAt!).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}. It isn't shown here: if you forget it, set a new one. Devices already in the list keep working.`
+                ? `Set ${azDateText(info!.codeSetAt!, { month: 'short', day: 'numeric', year: 'numeric' })}. It isn't shown here: if you forget it, set a new one. Devices already in the list keep working.`
                 : 'Not set yet. A new device enters this code once, after you lock.'}
             </p>
           </section>

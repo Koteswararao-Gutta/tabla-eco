@@ -11,7 +11,7 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${port}`,
     viewport: { width: 1280, height: 720 },
-    // The restaurant's time zone; screens warn when a device is set to another one.
+    // The restaurant's time zone. The app shows Arizona time on any device; e2e/arizona-time.spec.ts covers a phone in India.
     timezoneId: 'America/Phoenix',
     // Set PW_CHROMIUM to use an already-installed Chromium instead of Playwright's download.
     launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {},

@@ -5,6 +5,7 @@
 //    order is in the list (every order is open, so in the list, at some point): see useExplicitPaid.
 //  - Amounts: only those of the orders on screen ({ ids }).
 //  - Older history, Payments, Statistics and Export: a date range, only when opened.
+import { azDateText, azParts, azTime } from '@shared/clock/timezone';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { store, useCollection, type CateringOrder, type CollectionFilter, type OrderAmount, type WithId } from '@shared/data';
 import { dayStart, fromInputs } from './orders';
@@ -24,12 +25,12 @@ export function nearDay(date: string): CollectionFilter {
 
 /** History's "Show orders before …": the next step back, 6 months before `from`, at midnight. */
 export function olderStep(from: number): number {
-  const d = new Date(from);
-  return new Date(d.getFullYear(), d.getMonth() - 6, d.getDate()).getTime();
+  const d = azParts(from);
+  return azTime(d.getUTCFullYear(), d.getUTCMonth() - 6, d.getUTCDate());
 }
 
 /** "Sep 22, 2026" */
-export const shortDate = (ms: number) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+export const shortDate = (ms: number) => azDateText(ms, { month: 'short', day: 'numeric', year: 'numeric' });
 
 /** Lists merged by id (a later list's copy wins), each order once. */
 export function mergeById<T extends { id: string }>(...lists: (T[] | null | undefined)[]): T[] {

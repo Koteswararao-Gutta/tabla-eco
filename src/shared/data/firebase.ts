@@ -6,6 +6,7 @@
 //   Storage needs a paid plan. Pictures are shrunk to stay well under Firestore's 1 MB document limit.
 // - now() is corrected to the server clock, so every TV agrees on the loop position.
 
+import { azDateText, azIsoDate } from '../clock/timezone';
 import { initializeApp, type FirebaseApp, type FirebaseOptions } from 'firebase/app';
 import { getAuth, onAuthStateChanged, onIdTokenChanged, signInAnonymously, type Auth } from 'firebase/auth';
 import {
@@ -672,16 +673,15 @@ export class FirebaseStore implements DataStore {
 
   private async readOrder(input: object, what: 'photo' | 'message'): Promise<ScannedOrder> {
     await this.ready;
-    const d = new Date(this.now());
-    const p = (n: number) => String(n).padStart(2, '0');
+    const now = this.now();
     try {
       // Loaded only when a photo or message is read, so the app itself opens faster.
       const { getFunctions, httpsCallable } = await import('firebase/functions');
       const call = httpsCallable<object, ScannedOrder>(getFunctions(this.app), 'readOrder', { timeout: 70_000 });
       const res = await call({
         ...input,
-        today: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`,
-        weekday: d.toLocaleDateString('en-US', { weekday: 'long' }),
+        today: azIsoDate(now),
+        weekday: azDateText(now, { weekday: 'long' }),
       });
       return res.data;
     } catch (e) {

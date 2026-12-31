@@ -16,5 +16,6 @@ export default defineConfig({
     manifest: 'asset-manifest.json',
     rollupOptions: { input: { index: fileURLToPath(new URL('./index.html', import.meta.url)), front: fileURLToPath(new URL('./front/index.html', import.meta.url)) } },
   },
-  test: { include: ['src/**/*.test.ts'] },
+  // The tests build their times in the restaurant's time zone (india.test.ts covers a phone elsewhere).
+  test: { include: ['src/**/*.test.ts'], env: { TZ: 'America/Phoenix' } },
 } as never);

@@ -1,4 +1,5 @@
 // More > Export: catering orders in a date range as a CSV file (opens in Excel or Google Sheets). Manager app only.
+import { azDateText } from '@shared/clock/timezone';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { store, useCollection } from '@shared/data';
@@ -40,7 +41,7 @@ export default function Export() {
     }
   };
 
-  const fmt = (ms: number) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const fmt = (ms: number) => azDateText(ms, { month: 'short', day: 'numeric', year: 'numeric' });
 
   return (
     <main className="t-page mo-export">

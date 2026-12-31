@@ -1,4 +1,5 @@
 // More > Export (pure): catering orders in a date range as a CSV file a spreadsheet opens.
+import { azParts, azTime } from '@shared/clock/timezone';
 import type { CateringOrder, OrderAmount, WithId } from '@shared/data';
 import { dayStart, fromInputs, timeLabel, toDateInput } from '../catering/orders';
 import { itemTexts } from '../catering/lines';
@@ -13,7 +14,7 @@ export const RANGE_KINDS: { value: RangeKind; label: string }[] = [
   { value: 'custom', label: 'Pick dates' },
 ];
 
-/** A range of days: from the start of `from` up to (not including) `to`, both local midnights. */
+/** A range of days: from the start of `from` up to (not including) `to`, both Arizona midnights. */
 export interface Range {
   from: number;
   to: number;
@@ -22,12 +23,11 @@ export interface Range {
 /** The range for a choice. `custom` takes "yyyy-mm-dd" dates, both days included; null while they aren't
  *  dates or the end is before the start. */
 export function rangeFor(kind: RangeKind, now: number, custom?: { from: string; to: string }): Range | null {
-  const d = new Date(now);
-  const y = d.getFullYear();
-  const m = d.getMonth();
-  if (kind === 'thisMonth') return { from: new Date(y, m, 1).getTime(), to: new Date(y, m + 1, 1).getTime() };
-  if (kind === 'lastMonth') return { from: new Date(y, m - 1, 1).getTime(), to: new Date(y, m, 1).getTime() };
-  if (kind === 'thisYear') return { from: new Date(y, 0, 1).getTime(), to: new Date(y + 1, 0, 1).getTime() };
+  const y = azParts(now).getUTCFullYear();
+  const m = azParts(now).getUTCMonth();
+  if (kind === 'thisMonth') return { from: azTime(y, m, 1), to: azTime(y, m + 1, 1) };
+  if (kind === 'lastMonth') return { from: azTime(y, m - 1, 1), to: azTime(y, m, 1) };
+  if (kind === 'thisYear') return { from: azTime(y, 0, 1), to: azTime(y + 1, 0, 1) };
   const from = fromInputs(custom?.from ?? '', '12:00');
   const to = fromInputs(custom?.to ?? '', '12:00');
   if (from === null || to === null || to < from) return null;
