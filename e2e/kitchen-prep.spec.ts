@@ -48,7 +48,7 @@ test('kitchen Prep adds up the day’s open orders by dish and unit', async ({ b
   await expect(biryani).toContainText('8:00 PM Meera Party: Half tray');
   // The order's own note shows at the top, so it isn't lost when dishes are added together.
   await expect(kitchen.getByTestId('prep-note')).toContainText('Priya Sharma: Less spicy');
-  await expect(kitchen.getByTestId('prep-other').filter({ hasText: 'Birthday cake' })).toContainText('Meera Party');
+  await expect(kitchen.getByTestId('prep-dish').filter({ hasText: 'Birthday cake' })).toContainText('Meera Party');
   await shot(kitchen, 'kitchen-prep-today');
 
   await kitchen.getByRole('button', { name: 'Next day' }).click();
@@ -123,5 +123,50 @@ test('kitchen Prep keeps the picked day at midnight, and its arrows fit a narrow
   await expect(page.locator('.kp-day-label')).toHaveText('Today');
   await expect(page.locator('.kp-day-date')).toHaveText(date!);
   await shot(page, 'kitchen-prep-phone');
+  await context.close();
+});
+
+test('kitchen Prep keeps the same dish together, however it was written', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
+  await context.addInitScript(() => {
+    if (localStorage.getItem('tabla:singletons')) return;
+    const days = Array.from({ length: 7 }, () => ({ closed: true }));
+    localStorage.setItem('tabla:singletons', JSON.stringify({ staffConfig: { id: 'staffConfig', settings: { days } } }));
+  });
+  const kitchen = await openScreen(context, '/kitchen');
+  for (const d of '1234') await kitchen.getByRole('button', { name: d, exact: true }).click();
+  await expect(kitchen.getByRole('heading', { name: 'Open orders' })).toBeVisible();
+  await kitchen.evaluate(() => {
+    const orders: Record<string, unknown> = {};
+    const add = (name: string, hour: number, lines: Record<string, unknown>[]) => {
+      const at = new Date();
+      at.setHours(hour, 0, 0, 0);
+      orders[name] = {
+        id: name, customerName: name, phone: '', dueAt: at.getTime(), type: 'pickup', items: 'x', status: 'open', createdAt: 0, updatedAt: 0,
+        lines: lines.map((l) => ({ dishId: null, note: '', ...l })),
+      };
+    };
+    add('Asha', 18, [{ name: 'Raita', qty: 24, unit: 'Oz', extra: 'Raita' }, { name: 'Salan', qty: 16, unit: 'Oz', extra: 'Salan' }]);
+    add('Bina', 19, [{ name: 'Raitha', qty: 0.25, unit: 'Full tray' }]);
+    // "Half tray" picked with the number left empty.
+    add('Charu', 20, [
+      { dishId: 'biryani-2', name: 'Chicken Dum Biryani', qty: null, unit: 'Half tray' },
+      { name: 'Raita', qty: null, unit: 'Half tray', extra: 'Raita', extraEdited: true },
+      { name: 'Salan', qty: null, unit: 'Half tray', extra: 'Salan', extraEdited: true },
+      { name: 'chicken dum biriyani', qty: 1, unit: 'Half tray' },
+      { name: 'Napkins', qty: null, unit: '' },
+    ]);
+    localStorage.setItem('tabla:orders', JSON.stringify(orders));
+  });
+  await kitchen.reload();
+  await kitchen.getByRole('button', { name: 'Prep', exact: true }).click();
+  await expect(kitchen.getByText('3 open orders')).toBeVisible();
+  const dish = (name: string) => kitchen.getByTestId('prep-dish').filter({ has: kitchen.getByText(name, { exact: true }) });
+  await expect(dish('Raita').getByRole('listitem')).toHaveText(['6:00 PM Asha: 24 oz', '7:00 PM Bina: Quarter tray', '8:00 PM Charu: Half tray']);
+  await expect(dish('Salan').getByRole('listitem')).toHaveText(['6:00 PM Asha: 16 oz', '8:00 PM Charu: Half tray']);
+  await expect(dish('Chicken Dum Biryani').locator('.kp-dish-total')).toHaveText('2 Half trays');
+  await expect(kitchen.getByTestId('prep-other')).toHaveCount(1);
+  await expect(kitchen.getByTestId('prep-other')).toContainText('Napkins');
+  await shot(kitchen, 'kitchen-prep-together');
   await context.close();
 });
