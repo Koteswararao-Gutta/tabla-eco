@@ -5,6 +5,7 @@
 // ☰ More > Automatic extras (singleton `cateringExtras`); until saved, STARTING_EXTRAS is used.
 import type { CateringExtras } from '@shared/data';
 import type { LineDraft } from './orders';
+import { lineQty } from './lines';
 import { parseQty } from './orders';
 
 // ---------- the rules (edit here) ----------
@@ -129,8 +130,10 @@ export function ruleFor(name: string, rules: ExtraRule[] = EXTRA_RULES): ExtraRu
 
 /** Ounces of each extra for one dish line; null when the amount can't be worked out (no quantity, or a
  *  unit like Servings that doesn't say how much). */
-export function extraOz(rule: ExtraRule, qty: number | null, unit: string): number | null {
-  if (qty === null || !Number.isFinite(qty) || qty <= 0) return null;
+export function extraOz(rule: ExtraRule, written: number | null, unit: string): number | null {
+  // "Half tray" with no number is one half tray.
+  const qty = lineQty({ qty: written, unit });
+  if (qty === null) return null;
   const u = unit.trim().toLowerCase();
   // A part tray with no unit ("1/2") is part of a full tray, as the order shows it.
   const trays = u === 'full tray' || (u === '' && qty < 1) ? qty : u === 'half tray' ? qty / 2 : u === 'pieces' ? qty / PIECES_PER_TRAY : null;
@@ -158,8 +161,22 @@ export interface Extra {
 }
 
 const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
-/** A dish row that is itself an extra: "Raita", or the menu's "Extra Raita" / "172. Extra Salan". */
-const asExtra = (s: string) => plain(s.replace(/^\s*\d+\s*[.)]\s*/, '')).replace(/^extra/, '');
+
+/** The sides the rules add, with the other ways staff spell them ("Raitha", "Rayta", "Chili Dip"). */
+const SIDES: [RegExp, string][] = [
+  [/^ra(?:i|y|yi)t+h?as?$/, 'Raita'],
+  [/^sa+la+n$/, 'Salan'],
+  [/^mint(?:chutne?y|chatni)$/, 'Mint Chutney'],
+  [/^tamarind(?:chutne?y|chatni)$/, 'Tamarind Chutney'],
+  [/^chill?[iy]dip$/, 'Chilli Dip'],
+];
+
+/** The side a name means, however it was written: "Raita", "Raitha", or the menu's "Extra Raita" /
+ *  "172. Extra Salan". null when it isn't one of the sides ("Boondi Raita" is its own dish). */
+export function sideName(name: string): string | null {
+  const key = plain(name.replace(/^\s*\d+\s*[.)]\s*/, '').replace(/[([][^)\]]*[)\]]/g, ' ')).replace(/^extra/, '');
+  return SIDES.find(([re]) => re.test(key))?.[1] ?? null;
+}
 
 /** The extras for the order's dish lines, in rule order, each added up over all its dishes. When one of
  *  its dishes has no amount that can be worked out, the extra's amount is left empty to fill in (a part
@@ -167,13 +184,13 @@ const asExtra = (s: string) => plain(s.replace(/^\s*\d+\s*[.)]\s*/, '')).replace
  *  isn't added. */
 export function extrasFor(lines: { name: string; qty: number | null; unit: string }[], skipOrdered = true, rules: ExtraRule[] = EXTRA_RULES): Extra[] {
   const total = new Map<string, number | null>();
-  const ordered = new Set(skipOrdered ? lines.map((l) => asExtra(l.name)) : []);
+  const ordered = new Set(skipOrdered ? lines.map((l) => sideName(l.name)) : []);
   for (const l of lines) {
     const rule = l.name.trim() ? ruleFor(l.name, rules) : null;
     if (!rule) continue;
     const oz = extraOz(rule, l.qty, l.unit);
     for (const e of rule.extras) {
-      if (ordered.has(plain(e))) continue;
+      if (ordered.has(e)) continue;
       const had = total.get(e);
       total.set(e, oz === null || had === null ? null : (had ?? 0) + oz);
     }

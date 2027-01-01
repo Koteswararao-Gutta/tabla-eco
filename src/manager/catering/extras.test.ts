@@ -63,6 +63,14 @@ describe('which dishes get extras', () => {
     expect(ruleFor('Vijayawada Biryani Rice')).toBeNull();
     expect(ruleFor('Chicken Dum Biryani')?.extras).toEqual(['Raita', 'Salan']);
   });
+  it('"Raitha" typed in counts as the raita, so it isn\'t added twice', () => {
+    expect(amounts([{ name: 'Goat Fry Biryani', qty: 1, unit: 'Half tray' }, { name: 'Raitha', qty: 0.25, unit: 'Full tray' }])).toEqual({});
+  });
+
+  it('a tray picked with the number left empty is one tray', () => {
+    expect(amounts([{ name: 'Chicken Dum Biryani', qty: null, unit: 'Half tray' }])).toEqual({ Raita: '24 Oz', Salan: '24 Oz' });
+  });
+
   it('an "Extra Raita" ordered from the menu counts as the raita', () => {
     expect(amounts([
       { name: '129. Hyderabadi Chicken Dum Biryani', qty: 1, unit: 'Half tray' },

@@ -1,17 +1,19 @@
 // Kitchen "Prep": one day's open catering orders, added up by dish and unit. Pure helpers: no React, no store.
 //
-// A dish picked from the menu (it has a dishId) with a quantity is added up. Everything else (a dish
-// typed in, or a line with no quantity) is listed as written, with the customer's name.
+// Every item with an amount is added up with the others of the same dish, however it was written: picked
+// from the menu, typed in, spelled another way ("Raitha") or added automatically. One with no amount stays
+// with its dish, marked to check; when it has no dish to go with, it is listed as written.
 import type { CateringOrder, OrderLine } from '@shared/data';
 import { byDueAsc, dayStart, timeLabel } from '../manager/catering/orders';
-import { UNITS, dishById, dishLabel, lineText, norm, normalizeUnit, orderLines, qtyText, type Dish } from '../manager/catering/lines';
+import { sideName } from '../manager/catering/extras';
+import { UNITS, dishById, dishKey, dishLabel, lineQty, lineText, norm, normalizeUnit, orderLines, qtyText, sameDish, type Dish } from '../manager/catering/lines';
 
 type Order = CateringOrder;
 
 /** One order's part of a dish: "5:30 PM Priya Sharma: 2 Full trays (extra spicy)". */
 export interface PrepFrom {
   text: string;
-  /** The order's line was read by a guess and nobody has checked it yet: look at the order. */
+  /** The order's line was read by a guess and nobody has checked it yet, or has no amount: look at the order. */
   check: boolean;
 }
 
@@ -60,33 +62,45 @@ export function prepFor(orders: Order[], day: number, dishes: Dish[] = []): Prep
   const byDish = new Map<string, Acc>();
   const others: PrepOther[] = [];
   const notes: PrepNote[] = [];
+  const entries: { o: Order; orderKey: string; l: OrderLine; menuDish: Dish | null; side: string | null; name: string; key: string; qty: number | null }[] = [];
+  /** Dishes that have a place in the totals: on the menu, a side, or written with an amount at least once. */
+  const known = new Set<string>();
   todays.forEach((o, i) => {
     const orderKey = (o as { id?: string }).id ?? String(i);
     if (typeof o.notes === 'string' && o.notes.trim()) notes.push({ customer: who(o), text: o.notes.trim() });
     for (const l of orderLines(o, dishes)) {
-      if (!counts(l)) {
+      if (!l.name.trim()) {
         const text = lineText(l);
         if (text) others.push({ text, customer: who(o) });
         continue;
       }
       // The menu's name, so a line renamed on one order (or a dish re-added in Toast with a new id) still adds up.
-      const menuDish = dishById(l.dishId, dishes);
-      const name = dishLabel(menuDish?.name ?? l.name);
-      const key = norm(name);
-      // Extras (raita, chutneys) after the dishes.
-      const rank = menuDish ? dishes.indexOf(menuDish) : dishes.length + (l.extra ? 1 : 0);
-      const d: Acc = byDish.get(key) ?? { name, rank, units: new Map(), from: new Map() };
-      byDish.set(key, d);
-      d.rank = Math.min(d.rank, rank);
-      const unit = normalizeUnit(l.unit).unit;
-      d.units.set(unit, (d.units.get(unit) ?? 0) + l.qty!);
-      const f = d.from.get(orderKey) ?? { who: who(o), parts: [], notes: [], check: false };
-      d.from.set(orderKey, f);
-      f.parts.push(qtyText({ qty: l.qty, unit }));
-      if (l.note.trim()) f.notes.push(l.note.trim());
-      if (l.check) f.check = true;
+      const menuDish = dishById(l.dishId, dishes) ?? sameDish(l.name, dishes);
+      const side = sideName(menuDish?.name ?? l.name);
+      const name = side ?? dishLabel(menuDish?.name ?? l.name);
+      const key = side || menuDish ? norm(name) : dishKey(name) || norm(name) || name;
+      entries.push({ o, orderKey, l, menuDish, side, name, key, qty: lineQty(l) });
+      if (lineQty(l) !== null || l.dishId || l.extra || menuDish || side) known.add(key);
     }
   });
+  for (const { o, orderKey, l, menuDish, side, name, key, qty } of entries) {
+    if (!known.has(key)) {
+      others.push({ text: lineText(l), customer: who(o) });
+      continue;
+    }
+    // Extras (raita, chutneys) after the dishes.
+    const rank = menuDish ? dishes.indexOf(menuDish) : dishes.length + (l.extra || side ? 1 : 0);
+    const d: Acc = byDish.get(key) ?? { name, rank, units: new Map(), from: new Map() };
+    byDish.set(key, d);
+    d.rank = Math.min(d.rank, rank);
+    const unit = normalizeUnit(l.unit).unit;
+    if (qty !== null) d.units.set(unit, (d.units.get(unit) ?? 0) + qty);
+    const f = d.from.get(orderKey) ?? { who: who(o), parts: [], notes: [], check: false };
+    d.from.set(orderKey, f);
+    f.parts.push(qty === null ? l.text?.trim() || 'no amount' : qtyText({ qty, unit }));
+    if (l.note.trim()) f.notes.push(l.note.trim());
+    if (l.check || qty === null) f.check = true;
+  }
   const dishList = [...byDish.entries()].map(([key, d]) => {
     const from = [...d.from.values()].map((f) => ({ text: `${f.who}: ${f.parts.join(', ')}${f.notes.length ? ` (${f.notes.join(', ')})` : ''}`, check: f.check }));
     return {
@@ -101,6 +115,3 @@ export function prepFor(orders: Order[], day: number, dishes: Dish[] = []): Prep
   dishList.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
   return { orders: todays.length, dishes: dishList.map(({ rank: _rank, ...d }) => d), others, notes };
 }
-
-/** A line that adds up: a menu dish or an auto extra, with a quantity. */
-const counts = (l: OrderLine) => (!!l.dishId || !!l.extra) && typeof l.qty === 'number' && Number.isFinite(l.qty) && l.qty > 0 && !!l.name.trim();

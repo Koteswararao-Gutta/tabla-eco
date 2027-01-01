@@ -67,6 +67,14 @@ export function qtyText(l: Pick<OrderLine, 'qty' | 'unit'>): string {
   return unit ? `${qtyNumber(qty)} ${unit}` : qtyNumber(qty);
 }
 
+/** How many the line is, as a number. "Half tray" or "Full tray" picked with the number left empty is one
+ *  tray (that is also how it reads on the order). null when the line doesn't say how much. */
+export function lineQty(l: Pick<OrderLine, 'qty' | 'unit'>): number | null {
+  if (typeof l.qty === 'number' && Number.isFinite(l.qty)) return l.qty > 0 ? l.qty : null;
+  const { unit } = normalizeUnit(l.unit);
+  return unit === 'Full tray' || unit === 'Half tray' ? 1 : null;
+}
+
 /** One tray, or less, is said by its size alone, never "1 Half tray" or a bare "1/2" (which read like
  *  "1 and a half"): Quarter tray, Half tray, 3/4 tray, Full tray. A part tray with no unit is a tray too
  *  (old orders wrote "1/2" for half a tray). More than one keeps its number: "2 Half trays",
@@ -169,6 +177,46 @@ export function dishLabel(name: string): string {
 export const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
 
 export const dishById = (id: string | null | undefined, dishes: Dish[]) => (id ? dishes.find((d) => d.id === id) ?? null : null);
+
+/** Words staff write several ways (seen in the catering chats), each as one spelling. Only true spellings:
+ *  never words for different food ("tikka" and "tikki", "wet" and "dry"). */
+const SPELLINGS: [RegExp, string][] = [
+  [/^(?:biry|biri|briy|bria|bryan|byria)/, 'biryani'],
+  [/^(?:chk|ckn|chkn|chiken|chickn)$/, 'chicken'],
+  [/^pann?(?:er|eer|ir|ier)$/, 'paneer'],
+  [/^chil+(?:i|y|ie)$/, 'chilli'],
+  [/^k[ae]b[aoe]b$/, 'kebab'],
+  [/^pak[ao][dr]a$/, 'pakora'],
+  [/^(?:vegetable|veggie)$/, 'veg'],
+  [/^vij[a-z]*$/, 'vijayawada'],
+  [/^madh?urai$/, 'madurai'],
+  [/^moz[a-z]*$/, 'mozzarella'],
+  [/^ch(?:utn|atn)[a-z]*$/, 'chutney'],
+];
+
+/** The same for every way of writing one dish: capitals, word order ("Hakka Veg Noodles", "Veg Hakka
+ *  Noodles"), one or many ("Samosas") and the usual spellings don't matter. Every word still counts, so
+ *  "Chicken 65" and "Chicken 65 Biryani" stay apart. */
+export function dishKey(name: string): string {
+  return words(dishLabel(name).replace(/[([]\s*(?:v|serves\s*\d+)\s*[)\]]/gi, ' '))
+    .map((w) => {
+      const one = w.length > 3 && !w.endsWith('ss') ? w.replace(/s$/, '') : w;
+      return SPELLINGS.find(([re]) => re.test(one))?.[1] ?? one;
+    })
+    .sort()
+    .join(' ');
+}
+
+/** The menu dish a typed name is, by dishKey. null when none, or when it could be more than one. */
+export function sameDish(name: string, dishes: Dish[]): Dish | null {
+  const exact = norm(dishLabel(name));
+  const key = dishKey(name);
+  if (!key) return null;
+  const hit = dishes.find((d) => norm(dishLabel(d.name)) === exact);
+  if (hit) return hit;
+  const same = dishes.filter((d) => dishKey(d.name) === key);
+  return same.length === 1 ? same[0] : null;
+}
 
 /** The menu dish a typed name means: same letters, or one name starting with the other
  *  ("Chicken Dum Biryani" vs "Chicken Dum Biryani (Serves 2)"). null when none. */

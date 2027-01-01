@@ -78,7 +78,7 @@ export function PrepView({ orders, now }: { orders: WithId<CateringOrder>[]; now
           )}
           {prep.others.length > 0 && (
             <section className="kp-others" aria-label="Other items">
-              <h2>Other items (not added up)</h2>
+              <h2>Other items (no amount written)</h2>
               <ul className="kp-list">
                 {prep.others.map((o, i) => (
                   <li key={i} className="kp-other" data-testid="prep-other">
