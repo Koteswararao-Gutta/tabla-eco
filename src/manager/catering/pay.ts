@@ -3,7 +3,7 @@
 // and it never reaches the WhatsApp message, the name tags or the order's change history.
 import type { Deposit, OrderAmount, PayEvent, PayMethod, StaffConfig } from '@shared/data';
 import { defaults, normalizeDB } from '../staff/model';
-import { amountLabel, parseAmount } from './orders';
+import { amountLabel, dayStart, parseAmount } from './orders';
 
 export const PAY_METHODS: { value: PayMethod; label: string }[] = [
   { value: 'cash', label: 'Cash' },
@@ -164,4 +164,30 @@ export function unpaidDone<T extends { id: string; status: string; dueAt: number
     if (!isPaid(p)) out.push(o);
   }
   return out.sort((a, b) => a.dueAt - b.dueAt);
+}
+
+/** When an order became paid: "Paid in full", or its last deposit. null when not paid or not known. */
+function paidTime(pay: Pay): number | null {
+  if (!isPaid(pay)) return null;
+  if (pay.paid) return pay.paidAt;
+  return Math.max(...pay.deposits.map((d) => (typeof d.at === 'number' ? d.at : 0)));
+}
+
+/** "Ready" on the Orders list: finished by the kitchen and still in front staff's hands, soonest first.
+ *  An order leaves (to History) when it is marked paid after it was finished, or by itself at the end of its day
+ *  (Arizona): the day it is due or the day it was finished, whichever is later, so an order finished the evening
+ *  before is still there at pickup. One paid before it was finished stays until the end of that day too.
+ *  While payments load, orders of the day show. */
+export function readyOrders<T extends { id: string; status: string; dueAt: number; completedAt?: number | null }>(
+  orders: T[], now: number, payOf: (id: string) => Pay | undefined,
+): T[] {
+  const today = dayStart(now);
+  return orders
+    .filter((o) => {
+      if (o.status !== 'completed' || Math.max(o.dueAt, o.completedAt ?? 0) < today) return false;
+      const p = payOf(o.id);
+      const paidAt = p ? paidTime(p) : null;
+      return paidAt === null || paidAt < (o.completedAt ?? 0);
+    })
+    .sort((a, b) => a.dueAt - b.dueAt);
 }
