@@ -1,4 +1,4 @@
-// Manager > Catering: open orders by day, history, an order summary, and a form sheet to add or edit an order.
+// Manager > Catering: finished orders waiting for front staff ("Ready"), open orders by day, history, an order summary, and a form sheet to add or edit an order.
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Field, PageHeader, Segmented, Sheet, useSheetClose } from '@shared/ui';
@@ -14,7 +14,7 @@ import { ScanPaste, type ScanFrom } from './ScanPaste';
 import { ItemsEditor, lastUnit } from './ItemsEditor';
 import { dishLabel, itemTexts, menuDishes, orderLines, qtyText, type Dish } from './lines';
 import { TagsSheet } from './TagsSheet';
-import { balance, depositError, depositTotal, fullAmountError, isPaid, itemsChangedSincePrice, methodLabel, NO_PAY, paidSoFar, PAY_METHODS, payEventText, payFrom, payLabel, REFUND_NOTE_MAX, staffNames, unpaidDone, type Pay } from './pay';
+import { balance, depositError, depositTotal, fullAmountError, isPaid, itemsChangedSincePrice, methodLabel, NO_PAY, paidSoFar, PAY_METHODS, payEventText, payFrom, payLabel, readyOrders, REFUND_NOTE_MAX, staffNames, unpaidDone, type Pay } from './pay';
 import { savePay } from './payWrite';
 import { guardTaps, ignoreGuardedTap } from './tapGuard';
 import { duplicateOf, isCancelled, notDeleted } from './safety';
@@ -97,7 +97,7 @@ export default function Catering() {
   }, [params, setParams]);
   const [deleting, setDeleting] = useState<Order | null>(null);
   const [showHistory, setShowHistory] = useState(false);
-  // "Estimates" (price quotes for customers), "Orders" (open ones; completed ones under History) or "Unpaid"
+  // "Estimates" (price quotes for customers), "Orders" (ready and open ones; the rest under History) or "Unpaid"
   // (completed by the kitchen, not yet paid).
   const [view, setView] = useState<'orders' | 'unpaid' | 'estimates'>('orders');
   const loadedEstimates = useCollection('estimates', 'openOrRecentlyUpdated');
@@ -136,14 +136,16 @@ export default function Catering() {
   };
 
   const groups = orders ? groupOpen(orders, now) : null;
-  const past = orders ? history(orders) : [];
+  // Finished by the kitchen: stays on the list as "Ready" until marked paid or the day ends, then History.
+  const ready = orders ? readyOrders(orders, now, payOf) : [];
+  const past = orders ? history(orders).filter((o) => !ready.includes(o)) : [];
   // The calendar is for planning: cancelled orders are left out.
   const calendarOrders = useMemo(() => (orders ? orders.filter((o) => !isCancelled(o)) : orders), [orders]);
   // If the order being edited is deleted elsewhere, the sheet closes.
   const sheetOpen = editing === 'new' || !!editOrder;
   const openOrder = useCallback((o: Order) => setEditing(o.id), []);
   const openCount = groups ? groups.overdue.length + groups.today.length + groups.tomorrow.length + groups.later.length : 0;
-  // A finished order stays in the list until it is paid.
+  // Finished and not paid, however old; the ones still in Ready are here too.
   const unpaid = orders && amounts && unpaidReady ? unpaidDone(orders, payOf) ?? [] : [];
   const owedTotal = unpaid.reduce((a, o) => a + (balance(payOf(o.id) ?? NO_PAY) ?? 0), 0);
 
@@ -222,7 +224,8 @@ export default function Catering() {
         </div>
       ) : (
         <div className="t-stack">
-          {openCount === 0 && (
+          <Group title="Ready" orders={ready} today={today} payOf={payOf} showDate onOpen={openOrder} ready />
+          {openCount === 0 && ready.length === 0 && (
             <div className="t-empty c-empty">
               No open orders.
               <br />
@@ -233,8 +236,6 @@ export default function Catering() {
           <Group title="Today" orders={groups.today} today={today} payOf={payOf} onOpen={openOrder} />
           <Group title="Tomorrow" orders={groups.tomorrow} today={today} payOf={payOf} onOpen={openOrder} />
           <Group title="Later" orders={groups.later} today={today} payOf={payOf} showDate onOpen={openOrder} />
-          {/* Completed orders show only under History; the ones still to be paid are also under Unpaid. */}
-
           <button className="t-btn block c-history-toggle" aria-expanded={showHistory} onClick={() => setShowHistory(!showHistory)}>
             {showHistory ? 'Hide history' : past.length > 0 ? `History (${past.length})` : 'History'}
           </button>
@@ -489,14 +490,14 @@ export function AlertsCard() {
 }
 
 /** A list of order cards. Without a title (the Unpaid tab) it shows no header. */
-function Group(props: { title?: string; orders: Order[]; today: number; showDate?: boolean; late?: boolean; payOf: (id: string) => Pay | undefined; onOpen: (o: Order) => void }) {
+function Group(props: { title?: string; orders: Order[]; today: number; showDate?: boolean; late?: boolean; ready?: boolean; payOf: (id: string) => Pay | undefined; onOpen: (o: Order) => void }) {
   if (props.orders.length === 0) return null;
   return (
     <section className="c-group" aria-label={props.title ?? 'Unpaid'}>
-      {props.title && <h2 className={'c-group-title' + (props.late ? ' late' : '')}>{props.title}</h2>}
+      {props.title && <h2 className={'c-group-title' + (props.late ? ' late' : props.ready ? ' ready' : '')}>{props.title}</h2>}
       <div className="t-stack">
         {props.orders.map((o) => (
-          <OrderCard key={o.id} order={o} pay={props.payOf(o.id)} today={props.today} showDate={props.showDate} onOpen={props.onOpen} />
+          <OrderCard key={o.id} order={o} pay={props.payOf(o.id)} today={props.today} showDate={props.showDate} ready={props.ready} onOpen={props.onOpen} />
         ))}
       </div>
     </section>
@@ -504,7 +505,7 @@ function Group(props: { title?: string; orders: Order[]; today: number; showDate
 }
 
 /** Manager list card. The kitchen has its own cards (src/kitchen), which never show the amount. */
-const OrderCard = memo(function OrderCard({ order: o, pay, today, showDate, onOpen }: { order: Order; pay?: Pay; today: number; showDate?: boolean; onOpen: (o: Order) => void }) {
+const OrderCard = memo(function OrderCard({ order: o, pay, today, showDate, ready, onOpen }: { order: Order; pay?: Pay; today: number; showDate?: boolean; ready?: boolean; onOpen: (o: Order) => void }) {
   const n = itemTexts(o).length;
   const cancelled = isCancelled(o);
   const unpaidBadge = o.status === 'completed' && !!pay && !isPaid(pay);
@@ -512,9 +513,10 @@ const OrderCard = memo(function OrderCard({ order: o, pay, today, showDate, onOp
   // A completed, unpaid order says "Unpaid" once, in its badge; the grey line keeps only the amount.
   // A cancelled order shows only what was already paid (a refund may be due).
   const payText = cancelled ? (pay && paidSoFar(pay) > 0 ? `${amountLabel(paidSoFar(pay))} paid` : '') : unpaidBadge && depositTotal(pay) === 0 ? amountLabel(pay.amount) : payLabel(pay);
-  const bits = [o.people ? `${o.people} people` : null, `${n} item${n === 1 ? '' : 's'}`, payText || null].filter(Boolean);
+  // A ready card says how it leaves: its badges no longer do.
+  const bits = [ready ? (o.type === 'delivery' ? 'Delivery' : 'Pickup') : null, o.people ? `${o.people} people` : null, `${n} item${n === 1 ? '' : 's'}`, payText || null].filter(Boolean);
   return (
-    <button className={'c-card' + (o.status !== 'open' ? ' done' : '')} onClick={() => onOpen(o)} data-testid="order-card">
+    <button className={'c-card' + (o.status !== 'open' && !ready ? ' done' : '')} onClick={() => onOpen(o)} data-testid="order-card">
       <span className="c-card-top">
         <span className="c-time">
           {showDate && <span className="c-date">{dayLabel(o.dueAt, today)} · </span>}
@@ -524,7 +526,7 @@ const OrderCard = memo(function OrderCard({ order: o, pay, today, showDate, onOp
           <span className="t-badge bad" data-testid="cancelled-badge">Cancelled</span>
         ) : o.status === 'completed' ? (
           <span className="c-badges">
-            <span className="t-badge good">✓ Completed</span>
+            <span className="t-badge good">{ready ? '✓ Ready' : '✓ Completed'}</span>
             {unpaidBadge && <span className="t-badge bad">Unpaid</span>}
           </span>
         ) : (

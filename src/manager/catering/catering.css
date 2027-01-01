@@ -1,6 +1,7 @@
 /* Manager > Catering. Uses theme.css variables only. */
 .c-group-title { margin: 8px 0 8px; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .c-group-title.late { color: var(--bad); }
+.c-group-title.ready { color: var(--good); }
 
 .c-card { width: 100%; min-width: 0; overflow-wrap: anywhere; text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; min-height: 84px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; box-shadow: var(--shadow); }
 .c-card:active { background: var(--surface); }

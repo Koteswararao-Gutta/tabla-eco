@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { balance, depositError, depositTotal, fullAmountError, isPaid, NO_PAY, paidSoFar, payFrom, payLabel, staffNames, unpaidDone, type Pay } from './pay';
+import { balance, depositError, depositTotal, fullAmountError, isPaid, NO_PAY, paidSoFar, payFrom, payLabel, readyOrders, staffNames, unpaidDone, type Pay } from './pay';
 
 const dep = (amount: number) => ({ amount, method: 'cash' as const, takenBy: 'Siri', at: 1 });
 const pay = (p: Partial<Pay>): Pay => ({ ...NO_PAY, ...p });
@@ -121,5 +121,40 @@ describe('fullAmountError (Paid in full on an order with no amount)', () => {
     expect(fullAmountError('abc', 0)).toMatch(/like 200/);
     expect(fullAmountError('50', 100)).toMatch(/less than the \$100 already paid/);
     expect(fullAmountError('$850', 200)).toBe('');
+  });
+});
+
+describe('readyOrders', () => {
+  // Arizona is UTC-7, so its midnight is 07:00 UTC.
+  const az = (day: number, h: number) => Date.UTC(2026, 11, day, h + 7);
+  const o = (id: string, dueAt: number, completedAt: number | null, status = 'completed') => ({ id, status, dueAt, completedAt });
+  const ids = (orders: ReturnType<typeof o>[], now: number, pays: Record<string, Pay> = {}) => readyOrders(orders, now, (id) => pays[id] ?? NO_PAY).map((x) => x.id);
+
+  it('keeps an unpaid finished order until midnight in Arizona', () => {
+    const list = [o('a', az(10, 17), az(10, 16))];
+    expect(ids(list, az(10, 23))).toEqual(['a']);
+    expect(ids(list, az(11, 0) - 1)).toEqual(['a']);
+    expect(ids(list, az(11, 0))).toEqual([]);
+  });
+  it('keeps one finished the evening before until the end of its pickup day, and a late one until tonight', () => {
+    const list = [o('early', az(11, 12), az(10, 20)), o('late', az(9, 12), az(11, 9))];
+    expect(ids(list, az(11, 10))).toEqual(['late', 'early']);
+    expect(ids(list, az(12, 0))).toEqual([]);
+  });
+  it('lets it go once paid after it was finished, in full or by deposits', () => {
+    const list = [o('full', az(10, 17), az(10, 16)), o('dep', az(10, 18), az(10, 16)), o('part', az(10, 19), az(10, 16))];
+    const at = az(10, 17);
+    const pays = { full: pay({ paid: true, paidAt: at }), dep: pay({ amount: 100, deposits: [{ ...dep(40), at: az(9, 9) }, { ...dep(60), at }] }), part: pay({ amount: 100, deposits: [{ ...dep(40), at }] }) };
+    expect(ids(list, az(10, 20), pays)).toEqual(['part']);
+  });
+  it('keeps one paid before it was finished until the end of the day', () => {
+    const list = [o('pre', az(10, 17), az(10, 16))];
+    const pays = { pre: pay({ paid: true, paidAt: az(8, 12) }) };
+    expect(ids(list, az(10, 20), pays)).toEqual(['pre']);
+    expect(ids(list, az(11, 0), pays)).toEqual([]);
+  });
+  it('leaves out open and cancelled orders, and shows the day\'s orders while payments load', () => {
+    const list = [o('open', az(10, 17), null, 'open'), o('off', az(10, 17), null, 'cancelled'), o('a', az(10, 17), az(10, 16))];
+    expect(readyOrders(list, az(10, 18), () => undefined).map((x) => x.id)).toEqual(['a']);
   });
 });

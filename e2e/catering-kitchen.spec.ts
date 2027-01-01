@@ -77,7 +77,7 @@ test('manager adds an order, kitchen sees it live, completes, undoes and reopens
   // Manager list shows the sample orders.
   await expect(manager.getByRole('heading', { name: 'Catering' })).toBeVisible();
   await expect(manager.getByText('Priya Sharma')).toBeVisible();
-  // Completed but not paid: not in the Orders list (only under History), but under Unpaid.
+  // Completed yesterday and not paid: not in the Orders list (only under History), but under Unpaid.
   await expect(manager.getByText('Rahul Verma')).toHaveCount(0);
   await shot(manager, 'manager-list');
   await manager.getByTestId('unpaid-filter').click();
@@ -214,19 +214,20 @@ test('manager adds an order, kitchen sees it live, completes, undoes and reopens
   // An open order can be shared again from its summary.
   const again = decodeURIComponent((await summary.getByRole('link', { name: 'Share to WhatsApp' }).getAttribute('href'))!);
   expect(again).toContain('*Catering order*\nAnika Wedding');
+  // Completed, it stays in the list under Ready.
+  const ready = manager.getByRole('region', { name: 'Ready' }).getByRole('button', { name: /Anika Wedding/ });
+  await expect(ready).toHaveCount(0);
   await summary.getByRole('button', { name: 'Mark completed' }).click();
-  await expect(card).toHaveCount(0);
+  await expect(ready).toContainText('✓ Ready');
   // Quick feedback with Undo.
   const toast = manager.getByRole('status').filter({ hasText: 'Marked completed: Anika Wedding' });
   await expect(toast).toBeVisible();
   await shot(manager, 'manager-marked-completed');
   await toast.getByRole('button', { name: 'Undo' }).click();
-  await expect(card).toBeVisible();
+  await expect(ready).toHaveCount(0);
   await manager.getByRole('button', { name: /Anika Wedding/ }).click();
   await summary.getByRole('button', { name: 'Mark completed' }).click();
-  await expect(card).toHaveCount(0);
-  await manager.getByRole('button', { name: /History/ }).click();
-  await manager.getByRole('region', { name: 'History' }).getByRole('button', { name: /Anika Wedding/ }).click();
+  await ready.click();
   // Delete, then "Keep it" goes back to the order.
   await expect(summary.getByRole('button', { name: 'Reopen' })).toBeVisible();
   await summary.getByRole('button', { name: 'Delete' }).click();
